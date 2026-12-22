@@ -23,10 +23,14 @@ def search_documentation(query: str) -> str:
 
     for index, doc in enumerate(retreived_docs, start=1):
         path = f"/retrieved/{batch_id}/chunk_{index}.md" 
-        content=(
-            f"# Source: {doc.metadata.get('source', 'unknown')}\n\n"
-            f"{doc.page_content}"
-        )
+        header_lines = [f"# Source: {doc.metadata.get('source', 'unknown')}"]
+        if doc.metadata.get("page") is not None:
+            header_lines.append(f"# Page: {doc.metadata['page']}")
+        if doc.metadata.get("chunk_index") is not None:
+            header_lines.append(f"# Chunk: {doc.metadata['chunk_index']}")
+        if doc.metadata.get("chunk_id"):
+            header_lines.append(f"# Chunk ID: {doc.metadata['chunk_id']}")
+        content = "\n".join(header_lines) + f"\n\n{doc.page_content}"
         uploads.append((path, content.encode("utf-8")))
         saved_paths.append(path)
     

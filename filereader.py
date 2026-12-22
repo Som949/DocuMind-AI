@@ -17,10 +17,18 @@ def read_pdf_text(pdf_path: str | Path) -> str:
 
 
 def read_multiple_pdfs(pdf_paths: List[str | Path]) -> List[Document]:
-    """Read text from multiple PDF files and return a list of LangChain Documents."""
+    """Read PDFs as page-aware LangChain Documents with original source names."""
     docs: List[Document] = []
     for path in pdf_paths:
         path_obj = Path(path)
-        text = read_pdf_text(path_obj)
-        docs.append(Document(page_content=text, metadata={"source": str(path_obj)}))
+        reader = PdfReader(str(path_obj))
+        for page_number, page in enumerate(reader.pages, start=1):
+            text = page.extract_text() or ""
+            if text.strip():
+                docs.append(
+                    Document(
+                        page_content=text,
+                        metadata={"source": path_obj.name, "page": page_number},
+                    )
+                )
     return docs

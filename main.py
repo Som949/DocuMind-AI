@@ -244,14 +244,18 @@ def document_set_id(documents: list[Document]) -> str:
     """Create a stable fallback dataset ID from document sources and content."""
     digest = hashlib.sha256()
     keyed_documents = sorted(
-        (str(document.metadata.get("source", "")), document.page_content)
+        (
+            str(document.metadata.get("source", "")),
+            json.dumps(document.metadata, sort_keys=True, separators=(",", ":")),
+            document.page_content,
+        )
         for document in documents
     )
-    for source, content in keyed_documents:
-        digest.update(source.encode("utf-8"))
-        digest.update(b"\0")
-        digest.update(content.encode("utf-8"))
-        digest.update(b"\0")
+    for source, metadata, content in keyed_documents:
+        for value in (source, metadata, content):
+            encoded = value.encode("utf-8")
+            digest.update(len(encoded).to_bytes(8, "big"))
+            digest.update(encoded)
     return digest.hexdigest()
 
 
@@ -259,10 +263,13 @@ def chunks_fingerprint(chunks: list[Document]) -> str:
     """Identify the exact text and source metadata represented by an index."""
     digest = hashlib.sha256()
     for document in chunks:
-        for value in (
-            str(document.metadata.get("source", "")),
-            document.page_content,
-        ):
+        metadata = json.dumps(
+            document.metadata,
+            sort_keys=True,
+            separators=(",", ":"),
+            default=str,
+        )
+        for value in (metadata, document.page_content):
             encoded = value.encode("utf-8")
             digest.update(len(encoded).to_bytes(8, "big"))
             digest.update(encoded)
@@ -582,21 +589,74 @@ def apply_dashboard_theme() -> None:
     )
 
 
-def uploaded_file_to_document(uploaded_file) -> Document:
-    """Extract text from a supported Streamlit UploadedFile."""
+def pdf_pages_to_documents(page_texts: list[str], filename: str) -> list[Document]:
+    """Create source documents from PDF page text using real 1-based page numbers."""
+    return [
+        Document(
+            page_content=text,
+            metadata={"source": filename, "page": page_number},
+        )
+        for page_number, text in enumerate(page_texts, start=1)
+        if text.strip()
+    ]
+
+
+def uploaded_file_to_documents(uploaded_file) -> list[Document]:
+    """Extract page-aware PDF documents or one source-tagged text document."""
     raw_data = uploaded_file.getvalue()
     suffix = uploaded_file.name.rsplit(".", 1)[-1].lower()
 
     if suffix == "pdf":
         reader = PdfReader(io.BytesIO(raw_data))
-        text = "\n".join(page.extract_text() or "" for page in reader.pages)
+        documents = pdf_pages_to_documents(
+            [page.extract_text() or "" for page in reader.pages],
+            uploaded_file.name,
+        )
     else:
         text = raw_data.decode("utf-8", errors="replace")
+        documents = [
+            Document(page_content=text, metadata={"source": uploaded_file.name})
+        ]
 
-    if not text.strip():
+    if not any(document.page_content.strip() for document in documents):
         raise ValueError(f"No readable text was found in {uploaded_file.name}.")
 
-    return Document(page_content=text, metadata={"source": uploaded_file.name})
+    return documents
+
+
+def chunk_documents(documents: list[Document]) -> list[Document]:
+    """Split source documents and assign stable IDs while preserving metadata."""
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=1000,
+        chunk_overlap=200,
+        add_start_index=True,
+    )
+    chunks = splitter.split_documents(documents)
+    chunk_counts: dict[tuple[str, int | None], int] = {}
+
+    for chunk in chunks:
+        source = str(chunk.metadata.get("source", "unknown"))
+        page = chunk.metadata.get("page")
+        group_key = (source, page)
+        chunk_counts[group_key] = chunk_counts.get(group_key, 0) + 1
+        chunk_index = chunk_counts[group_key]
+        chunk.metadata["chunk_index"] = chunk_index
+
+        chunk_identity = json.dumps(
+            {
+                "source": source,
+                "page": page,
+                "chunk_index": chunk_index,
+                "start_index": chunk.metadata.get("start_index", 0),
+                "content": chunk.page_content,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        chunk.metadata["chunk_id"] = hashlib.sha256(
+            chunk_identity.encode("utf-8")
+        ).hexdigest()[:24]
+    return chunks
 
 
 def file_set_id(uploaded_files) -> str:
@@ -618,8 +678,7 @@ def build_agent(
     embeddings = GoogleGenerativeAIEmbeddings(
     model="gemini-embedding-001"
 )
-    splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
-    chunks = splitter.split_documents(documents)
+    chunks = chunk_documents(documents)
     qdrant_client = get_qdrant_client(str(PROJECT_DATA_DIR))
     vector_store, _index_reused = open_or_build_qdrant_index(
         qdrant_client,
@@ -649,10 +708,17 @@ def build_agent(
 
         for index, doc in enumerate(retrieved_docs, start=1):
             path = f"/retrieved/{batch_id}/chunk_{index}.md"
-            content = (
-                f"# Source: {doc.metadata.get('source', 'unknown')}\n\n"
-                f"{doc.page_content}"
-            )
+            source = doc.metadata.get("source", "unknown")
+            chunk_id = doc.metadata.get("chunk_id")
+            chunk_index = doc.metadata.get("chunk_index")
+            header_lines = [f"# Source: {source}"]
+            if doc.metadata.get("page") is not None:
+                header_lines.append(f"# Page: {doc.metadata['page']}")
+            if chunk_index is not None:
+                header_lines.append(f"# Chunk: {chunk_index}")
+            if chunk_id:
+                header_lines.append(f"# Chunk ID: {chunk_id}")
+            content = "\n".join(header_lines) + f"\n\n{doc.page_content}"
             uploads.append((path, content.encode("utf-8")))
             saved_paths.append(path)
 
@@ -864,7 +930,11 @@ def main() -> None:
                     indexing_progress.progress(min(fraction, 1.0), text=status)
 
                 with st.spinner("Reading, splitting, and indexing documents..."):
-                    documents = [uploaded_file_to_document(item) for item in uploaded_files]
+                    documents = [
+                        document
+                        for uploaded_file in uploaded_files
+                        for document in uploaded_file_to_documents(uploaded_file)
+                    ]
                     agent, chunk_count = build_agent(
                         documents,
                         progress_callback=update_indexing_progress,

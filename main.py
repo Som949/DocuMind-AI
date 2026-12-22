@@ -20,7 +20,7 @@ from deepagents import create_deep_agent
 from deepagents.backends import StateBackend
 from langchain.chat_models import init_chat_model
 from langchain.messages import HumanMessage
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain.tools import tool
 from langchain_core.documents import Document
 from langgraph.checkpoint.memory import InMemorySaver
@@ -910,15 +910,57 @@ def thread_messages(graph, thread_id: str):
     return snapshot.values.get("messages", [])
 
 
+def normalize_chat_message(message) -> tuple[str, str] | None:
+    """Return a Streamlit role and readable text for supported chat messages."""
+    if isinstance(message, HumanMessage):
+        role = "user"
+        content = message.content
+    elif isinstance(message, AIMessage):
+        role = "assistant"
+        content = message.content
+    elif isinstance(message, dict):
+        role = {
+            "user": "user",
+            "human": "user",
+            "assistant": "assistant",
+            "ai": "assistant",
+        }.get(str(message.get("role", "")).casefold())
+        content = message.get("content")
+        if role is None:
+            return None
+    elif isinstance(message, BaseMessage):
+        # Tool/system/developer messages are internal and are not chat bubbles.
+        return None
+    else:
+        return None
+
+    if isinstance(content, str):
+        text = content.strip()
+    elif isinstance(content, list):
+        text_parts = []
+        for block in content:
+            if isinstance(block, str):
+                text_parts.append(block)
+            elif isinstance(block, dict) and isinstance(block.get("text"), str):
+                text_parts.append(block["text"])
+        text = "\n".join(part for part in text_parts if part.strip()).strip()
+    else:
+        return None
+
+    return (role, text) if text else None
+
+
 def initialize_conversations() -> None:
     """Initialize chat metadata and retain an existing Phase 2 thread if present."""
     if "conversations" not in st.session_state:
         thread_id = st.session_state.get("thread_id") or str(uuid.uuid4())
         legacy_messages = st.session_state.get("messages", [])
-        first_question = next(
-            (message.get("content", "") for message in legacy_messages if message.get("role") == "user"),
-            "",
-        )
+        first_question = ""
+        for message in legacy_messages:
+            normalized = normalize_chat_message(message)
+            if normalized and normalized[0] == "user":
+                first_question = normalized[1]
+                break
         now = datetime.now(timezone.utc).isoformat()
         st.session_state.conversations = [
             {
@@ -1100,8 +1142,12 @@ def main() -> None:
         else []
     )
     for message in active_messages:
-        with st.chat_message(message["role"]):
-            st.markdown(message.content)
+        normalized = normalize_chat_message(message)
+        if normalized is None:
+            continue
+        role, content = normalized
+        with st.chat_message(role):
+            st.markdown(content)
 
     question = st.chat_input(
         "Ask a question about your documents",

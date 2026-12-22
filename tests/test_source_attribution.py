@@ -273,6 +273,81 @@ def test_existing_threaded_graph_still_keeps_conversation_context():
     assert mock_agent.received_messages[1][0].content == "First question"
 
 
+def test_chat_message_normalizer_supports_langchain_and_dictionary_messages():
+    assert main.normalize_chat_message(HumanMessage(content="Question")) == (
+        "user", "Question"
+    )
+    assert main.normalize_chat_message(AIMessage(content="Answer")) == (
+        "assistant", "Answer"
+    )
+    assert main.normalize_chat_message({"role": "user", "content": "Legacy question"}) == (
+        "user", "Legacy question"
+    )
+    assert main.normalize_chat_message(
+        {"role": "assistant", "content": "Legacy answer"}
+    ) == ("assistant", "Legacy answer")
+
+
+def test_chat_message_normalizer_skips_empty_unsupported_and_internal_messages():
+    from langchain_core.messages import SystemMessage, ToolMessage
+
+    assert main.normalize_chat_message(HumanMessage(content="  ")) is None
+    assert main.normalize_chat_message({"role": "user", "content": ""}) is None
+    assert main.normalize_chat_message({"role": "system", "content": "internal"}) is None
+    assert main.normalize_chat_message(SystemMessage(content="internal")) is None
+    assert main.normalize_chat_message(
+        ToolMessage(content="internal", tool_call_id="tool-1")
+    ) is None
+    assert main.normalize_chat_message(object()) is None
+
+
+def test_chat_message_normalizer_extracts_text_blocks_in_original_order():
+    message = AIMessage(
+        content=[
+            {"type": "text", "text": "First part"},
+            {"type": "image", "data": "ignored"},
+            {"type": "text", "text": "Second part"},
+        ]
+    )
+    assert main.normalize_chat_message(message) == (
+        "assistant", "First part\nSecond part"
+    )
+
+
+def test_new_conversations_and_switching_keep_thread_histories_isolated():
+    first = main.new_conversation()
+    second = main.new_conversation()
+    assert first["thread_id"] != second["thread_id"]
+
+    class MockAgent:
+        def invoke(self, state, config=None):
+            return {
+                "messages": [
+                    *state["messages"],
+                    AIMessage(content=f"answer for {state['messages'][-1].content}"),
+                ]
+            }
+
+    graph = main.create_agent_graph(MockAgent())
+    graph.invoke(
+        {"messages": [HumanMessage(content="Question A", id="a1")]},
+        config={"configurable": {"thread_id": first["thread_id"]}},
+    )
+    graph.invoke(
+        {"messages": [HumanMessage(content="Question B", id="b1")]},
+        config={"configurable": {"thread_id": second["thread_id"]}},
+    )
+
+    first_messages = main.thread_messages(graph, first["thread_id"])
+    second_messages = main.thread_messages(graph, second["thread_id"])
+    assert [main.normalize_chat_message(item) for item in first_messages] == [
+        ("user", "Question A"), ("assistant", "answer for Question A")
+    ]
+    assert [main.normalize_chat_message(item) for item in second_messages] == [
+        ("user", "Question B"), ("assistant", "answer for Question B")
+    ]
+
+
 def test_previous_turn_references_are_not_used_to_validate_current_answer():
     from grounding import AnswerValidation
 

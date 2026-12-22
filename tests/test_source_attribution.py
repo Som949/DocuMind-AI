@@ -13,6 +13,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.runnables import RunnableLambda
 from deepagents import create_deep_agent
+from grounding import AnswerValidation
 from pypdf import PdfReader
 from qdrant_client import QdrantClient
 
@@ -271,6 +272,69 @@ def test_existing_threaded_graph_still_keeps_conversation_context():
 
     assert len(mock_agent.received_messages[1]) == 3
     assert mock_agent.received_messages[1][0].content == "First question"
+
+
+def test_graph_passes_unnamed_deepagents_task_result_as_analyst_evidence():
+    answer = "Deadlock is a state where processes wait indefinitely. [Deadlock.pdf, p. 2]"
+
+    class MockValidator:
+        def __init__(self):
+            self.messages = None
+
+        def with_structured_output(self, schema):
+            assert schema is AnswerValidation
+            return self
+
+        def invoke(self, messages):
+            self.messages = messages
+            return AnswerValidation(
+                grounded=True,
+                citations_relevant=True,
+                complete=True,
+                contradictions_handled=True,
+                corrected_answer=answer,
+            )
+
+    class MockAgent:
+        def invoke(self, state, config=None):
+            return {"messages": [
+                *state["messages"],
+                AIMessage(content="", tool_calls=[{
+                    "name": "task", "args": {"description": "explain deadlock"},
+                    "id": "task-call-1", "type": "tool_call",
+                }]),
+                ToolMessage(
+                    "Deadlock is when processes wait forever.",
+                    tool_call_id="task-call-1",
+                ),
+                ToolMessage(
+                    'Reference JSON: {"source":"Deadlock.pdf","page":2}',
+                    tool_call_id="search-call-1",
+                    name="search_documentation",
+                ),
+                AIMessage(content=answer),
+            ]}
+
+    validator = MockValidator()
+    graph = main.create_agent_graph(MockAgent(), validation_model=validator)
+    result = graph.invoke(
+        {"messages": [
+            HumanMessage(content="Old question", id="old-q"),
+            ToolMessage(
+                'Reference JSON: {"source":"old.pdf","page":9}',
+                tool_call_id="old-search",
+                name="search_documentation",
+            ),
+            AIMessage(content="Old answer [old.pdf, p. 9]"),
+            HumanMessage(content="Explain Deadlock", id="deadlock-q"),
+        ]},
+        config={"configurable": {"thread_id": "deadlock-grounding-test"}},
+    )
+
+    assert result["messages"][-1].content == answer
+    assert "Deadlock is when processes wait forever." in validator.messages[-1].content
+    assert "Deadlock.pdf" in validator.messages[-1].content
+    assert "old.pdf" not in validator.messages[-1].content
 
 
 def test_chat_message_normalizer_supports_langchain_and_dictionary_messages():

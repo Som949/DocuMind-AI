@@ -1,115 +1,146 @@
-# DocuMind AI – Agentic Document Intelligence System
+# DocuMind AI — Agentic Document Intelligence System
 
-> An Agentic RAG application that allows users to upload documents and ask context-aware questions through an intelligent document assistant powered by LangChain, Deep Agents, and Google Gemini.
+> An Agentic RAG application that transforms document collections into an intelligent knowledge assistant using LangChain, LangGraph, Deep Agents, Google Gemini, and Qdrant.
 
-[![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![LangChain](https://img.shields.io/badge/LangChain-RAG-1C3C3C)](https://www.langchain.com/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-UI-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
-[![Google Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
-[![uv](https://img.shields.io/badge/uv-Package%20Manager-DE5FE9)](https://docs.astral.sh/uv/)
-
----
-
-## What Is This?
-
-**DocuMind AI** is an Agentic Retrieval-Augmented Generation (RAG) application designed to make document understanding easier and more intelligent.
-
-Instead of relying entirely on a language model's pre-trained knowledge, the application builds a semantic index from uploaded documents, retrieves relevant information, and uses an AI agent to analyze the retrieved content before generating an answer.
-
-Unlike a traditional RAG chatbot, this application uses an agent-based workflow where the main agent can invoke retrieval tools and delegate document analysis tasks to specialized subagents.
-
-The application supports two workflows:
-
-- **Interactive Document Assistant (`main.py`)** — Upload PDF, TXT, or Markdown files and interact with your documents through a Streamlit interface.
-- **Fixed-Corpus Agent (`agent.py`)** — Run the agentic retrieval workflow using the predefined sample documents inside the `pdfs/` directory.
+![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
+![LangChain](https://img.shields.io/badge/LangChain-RAG-1C3C3C)
+![LangGraph](https://img.shields.io/badge/LangGraph-Orchestration-1C3C3C)
+![DeepAgents](https://img.shields.io/badge/DeepAgents-Multi--Agent-blueviolet)
+![Qdrant](https://img.shields.io/badge/Qdrant-Vector%20Database-red)
+![Streamlit](https://img.shields.io/badge/Streamlit-UI-FF4B4B?logo=streamlit&logoColor=white)
+![Google Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?logo=google&logoColor=white)
+![uv](https://img.shields.io/badge/uv-Package%20Manager-DE5FE9)
 
 ---
 
-<!-- ## Demo
+## Overview
 
-![Document Q&A Streamlit application](<screenshots/Screenshot 2026-07-18 204134.png>)
+**DocuMind AI** is an Agentic Retrieval-Augmented Generation (RAG) application that enables users to upload documents and interact with their content through an intelligent AI assistant.
 
-The application provides a document upload interface, semantic document processing, and an interactive chat experience for asking questions about uploaded documents. -->
+Unlike a basic document Q&A chatbot, DocuMind AI uses an agent-based workflow to retrieve relevant document passages, delegate detailed analysis to specialized subagents, and synthesize grounded answers with source attribution.
 
----
+The application combines semantic retrieval, multi-agent orchestration, conversation management, and answer validation to provide a more reliable document intelligence experience.
 
-## Features
+### Demo
 
-- Upload multiple PDF, TXT, and Markdown documents.
-- Extract text from uploaded documents.
-- Split documents into smaller overlapping chunks.
-- Generate vector embeddings using Google Gemini.
-- Store document embeddings using LangChain's InMemoryVectorStore.
-- Perform semantic similarity search to retrieve relevant document chunks.
-- Use an AI agent to decide when to retrieve documentation.
-- Delegate retrieved document analysis to specialized chunk-analyst subagents.
-- Use a coordinating agent to synthesize information from retrieved passages.
-- Generate context-aware answers using Google Gemini.
-- Maintain conversation history during the active Streamlit session.
-- Process multiple documents through a single interface.
-- Clear conversation history when required.
+![DocuMind AI Demo](screenshots/demo.png)
+
+*Upload documents, ask questions, and receive AI-generated answers grounded in your document collection.*
 
 ---
 
-## How It Works
+## Key Features
 
-1. **Document Ingestion** — Users upload PDF, TXT, or Markdown files through the Streamlit interface.
-2. **Text Extraction** — The application extracts text from uploaded documents.
-3. **Text Chunking** — `RecursiveCharacterTextSplitter` divides documents into smaller chunks of 1,000 characters with 200 characters of overlap.
-4. **Embedding Generation** — Google Gemini embeddings convert document chunks into vector representations.
-5. **Vector Indexing** — The generated embeddings are stored in LangChain's `InMemoryVectorStore`.
-6. **Agentic Retrieval** — The main agent invokes the `search_documentation` tool to retrieve the four most relevant document chunks.
-7. **Subagent Delegation** — Retrieved chunks are saved in the agent's virtual filesystem and analyzed by specialized chunk-analyst subagents.
-8. **Answer Synthesis** — The coordinating agent combines the analyzed information and generates a grounded response.
+- **Multi-format Document Upload:** Upload multiple PDF, TXT, and Markdown documents.
+- **Document Processing:** Extract text and split documents into smaller overlapping chunks.
+- **Gemini Embeddings:** Generate semantic vector representations using Google's Gemini embedding model.
+- **Persistent Vector Storage:** Store document embeddings in local Qdrant collections.
+- **Dataset Isolation:** Maintain separate vector collections for different document datasets.
+- **Intelligent Retrieval:** Retrieve relevant passages using semantic similarity search.
+- **Configurable Retrieval:** Control the number of retrieved chunks and optionally apply relevance filtering.
+- **Duplicate Handling:** Remove exact duplicate retrieval results while preserving distinct document evidence.
+- **Agentic Workflow:** Use an AI coordinator to decide when and how to retrieve information.
+- **Parallel Subagent Analysis:** Delegate document analysis tasks to specialized chunk-analyst subagents, with a configured concurrency limit of three.
+- **Grounded Answers:** Generate responses based on retrieved document evidence.
+- **Source Attribution:** Preserve document filenames, page numbers, and chunk references for citations.
+- **Answer Validation:** Review generated answers for grounding, citation relevance, completeness, and contradictions.
+- **Conversation Management:** Create, switch, clear, and delete chats within the application session.
+
+---
+
+## Architecture
+
+DocuMind AI follows an agentic document retrieval and analysis workflow.
 
 ### Architecture Flow
 
 ```text
-        Uploaded PDF / TXT / Markdown Files
+             PDF / TXT / Markdown Files
                        |
                        v
-               Document Loading
+                Document Loading
                        |
                        v
                  Text Extraction
                        |
                        v
-             Recursive Text Splitting
-                (1000 / 200)
+              Recursive Text Splitting
                        |
                        v
-              Gemini Embeddings
+                Gemini Embeddings
                        |
                        v
-              InMemoryVectorStore
+              Persistent Qdrant Store
                        |
                        v
-                 AI Main Agent
+                  User Question
                        |
                        v
-             search_documentation
+                LangGraph Workflow
+                       |
+                       v
+                 Main AI Agent
+                       |
+                       v
+              search_documentation
                        |
                        v
                Semantic Retrieval
                        |
                        v
-             Retrieved Document Chunks
+              Retrieved Document Chunks
                        |
                        v
-              Deep Agents Backend
+               Deep Agents Backend
                        |
                        v
-           Parallel Chunk-Analyst Agents
+             Chunk-Analyst Subagents
+                 (Parallel Analysis)
                        |
                        v
-              Main Agent Synthesis
+                Evidence Synthesis
                        |
                        v
-                Grounded Answer
+               Answer Validation
                        |
                        v
-                Streamlit UI
+                 Grounded Answer
+                       |
+                       v
+                  Streamlit UI
 ```
+
+### How It Works
+
+1. **Document Ingestion:** Users upload PDF, TXT, or Markdown files through the Streamlit interface.
+2. **Text Extraction:** The application extracts text while preserving page-level metadata where available.
+3. **Text Chunking:** `RecursiveCharacterTextSplitter` divides documents into smaller chunks with overlapping context.
+4. **Embedding Generation:** Google Gemini converts document chunks into vector representations.
+5. **Persistent Indexing:** Document vectors and metadata are stored in dataset-specific Qdrant collections.
+6. **Semantic Retrieval:** The main agent invokes the `search_documentation` tool to find relevant document chunks.
+7. **Subagent Delegation:** The coordinating agent delegates relevant chunk-analysis tasks to specialized subagents.
+8. **Evidence Synthesis:** The main agent combines the analysis results and prepares a response with source references.
+9. **Answer Validation:** A validation step reviews grounding and citations and can return a corrected answer when necessary.
+10. **Response:** The final grounded response is displayed in the Streamlit chat interface.
+
+---
+
+## Tech Stack
+
+| Layer | Technology | Purpose |
+|---|---|---|
+| Language | Python | Application development |
+| Frontend | Streamlit | Document upload and chat interface |
+| LLM Framework | LangChain | Models, prompts, document processing, and tools |
+| Workflow Orchestration | LangGraph | Stateful agent workflow and conversation checkpoints |
+| Agent Framework | Deep Agents | Agent orchestration and subagent delegation |
+| LLM Provider | Google Gemini | Answer generation and validation |
+| Embedding Model | gemini-embedding-001 | Semantic document embeddings |
+| Vector Database | Qdrant | Persistent vector storage and retrieval |
+| PDF Processing | pypdf | PDF text extraction |
+| Text Splitting | RecursiveCharacterTextSplitter | Document chunking |
+| Configuration | python-dotenv | Environment variable management |
+| Package Manager | uv | Dependency and environment management |
 
 ---
 
@@ -118,31 +149,31 @@ The application provides a document upload interface, semantic document processi
 ```text
 DocuMind-AI/
 |
-+-- main.py              # Main Streamlit application
-+-- agent.py             # Fixed-corpus agent workflow
-+-- filereader.py        # Document reading and text extraction
-+-- indexing.py          # Document chunking and vector indexing
-+-- tools.py             # Retrieval tool and agent backend
-+-- prompts.py           # Main agent and subagent instructions
-+-- pdfs/                # Sample PDF documents
-+-- screenshots/         # Application screenshots
-+-- pyproject.toml       # Project dependencies
-+-- uv.lock              # Dependency lockfile
-+-- .python-version      # Python version configuration
-+-- .env                 # API credentials (not committed)
++-- main.py                  # Streamlit application and LangGraph workflow
++-- agent.py                 # Standalone fixed-corpus agent example
++-- filereader.py            # Document loading and text extraction
++-- indexing.py              # Sample corpus chunking and indexing
++-- retrieval.py             # Retrieval configuration and filtering
++-- tools.py                 # Retrieval tool and agent backend
++-- prompts.py               # Coordinator and subagent instructions
++-- grounding.py             # Answer and citation validation
+|
++-- tests/
+|   +-- test_grounding.py
+|   +-- test_retrieval.py
+|   +-- test_source_attribution.py
+|
++-- pdfs/                    # Sample documents
++-- screenshots/             # Application screenshots
++-- data/
+|   +-- qdrant/              # Local persistent vector storage (generated)
+|
++-- pyproject.toml
++-- uv.lock
++-- .python-version
++-- .gitignore
 +-- README.md
 ```
-
-### Module Responsibilities
-
-| File | Responsibility |
-|---|---|
-| `main.py` | Streamlit UI, document processing, agent initialization, and chat management |
-| `agent.py` | Configures the main agent and chunk-analyst subagent for sample documents |
-| `filereader.py` | Extracts text from PDF files |
-| `indexing.py` | Splits documents, generates embeddings, and creates the vector index |
-| `tools.py` | Implements semantic retrieval and stores retrieved chunks in the agent backend |
-| `prompts.py` | Defines agent instructions, retrieval workflow, and subagent responsibilities |
 
 ---
 
@@ -150,18 +181,16 @@ DocuMind-AI/
 
 ### Prerequisites
 
-| Requirement | Purpose |
-|---|---|
-| Python 3.12+ | Application runtime |
-| uv | Dependency management |
-| Google Gemini API Key | LLM and embedding access |
+- Python version supported by the project's `.python-version` configuration.
+- [uv](https://docs.astral.sh/uv/)
+- Google Gemini API key.
 
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/Mohamad-Hachem/RAG_LangChain.git
+git clone https://github.com/Som949/DocuMind-AI.git
 
-cd RAG_LangChain
+cd DocuMind-AI
 ```
 
 ### 2. Install Dependencies
@@ -178,7 +207,7 @@ Create a `.env` file in the project root:
 GOOGLE_API_KEY=your_google_api_key_here
 ```
 
-Use the environment variable names expected by your configured Gemini model and embedding integrations.
+Make sure your API key is not committed to GitHub.
 
 ### 4. Run the Application
 
@@ -192,102 +221,112 @@ Open the local URL displayed in your terminal:
 http://localhost:8501
 ```
 
-### 5. Use the Application
+### 5. Use DocuMind AI
 
-1. Upload one or more PDF, TXT, or Markdown files.
-2. Click **Process documents** to extract, chunk, embed, and index the content.
-3. Enter your question in the chat interface.
-4. The agent retrieves relevant information and analyzes the document chunks.
-5. View the generated answer based on your uploaded documents.
+1. Upload one or more PDF, TXT, or Markdown documents.
+2. Process the uploaded documents.
+3. Ask questions about their contents.
+4. The agent retrieves relevant passages and delegates detailed analysis.
+5. Review the generated answer and its source references.
 
 ---
 
-## Run the Fixed-Corpus Agent
+## Important Implementation Details
 
-The repository also contains a separate modular workflow that uses sample documents from the `pdfs/` directory.
+### 1. Persistent Qdrant Storage
 
-Run it using:
+DocuMind AI uses Qdrant for persistent vector storage instead of an in-memory-only vector index.
+
+- Each document dataset has its own collection.
+- Complete indexes can be reused across application restarts.
+- Collection fingerprints help identify changes in document content and metadata.
+- Incomplete or mismatched indexes can be rebuilt when required.
+
+### 2. Agentic Retrieval and Subagent Delegation
+
+The main agent coordinates the document-analysis workflow.
+
+It can:
+- Invoke document retrieval tools.
+- Select relevant retrieved chunks.
+- Delegate independent analysis tasks to specialized chunk-analyst subagents.
+- Combine the resulting evidence into a final response.
+
+The configured maximum concurrency for analyst tasks is three.
+
+### 3. Source Attribution and Grounding
+
+Document metadata is preserved throughout the retrieval and analysis workflow.
+
+Where available, source references include:
+
+- Original filename.
+- PDF page number.
+- Chunk ID.
+- Chunk index.
+
+A dedicated validation module checks whether generated citations match the retrieved evidence and whether the response is sufficiently grounded.
+
+### 4. Retrieval Quality
+
+Retrieval behavior is configurable through a shared retrieval configuration.
+
+It supports:
+- Configurable top-k retrieval.
+- Optional minimum cosine similarity score.
+- Exact duplicate result removal.
+- Preservation of distinct evidence from different pages and documents.
+
+The relevance threshold is disabled by default because an appropriate cutoff depends on the document collection and embedding distribution.
+
+### 5. Conversation Management
+
+LangGraph manages conversation state through thread-based checkpoints.
+
+Users can create and switch between conversations, clear their current conversation, and delete chats.
+
+**Current limitation:** Conversation checkpoints and chat metadata are maintained in memory. They do not persist across application restarts. Qdrant document indexes, however, are persistent.
+
+---
+
+## Testing
+
+The project includes automated tests for retrieval, citation validation, source attribution, and agent orchestration.
+
+Run the test suite:
 
 ```bash
-uv run python agent.py
+uv run pytest -q
 ```
 
-The application loads the predefined PDF documents, creates their vector index, and executes the example question configured in `agent.py`.
+Latest verification:
 
-To experiment with different documents:
-
-1. Add your PDF files to the `pdfs/` directory.
-2. Update the `DOC_PATHS` variable in `indexing.py`.
-3. Modify the `example_query` in `agent.py`.
-4. Run the script again.
+- 30 tests passed.
+- Python compilation checks passed.
+- Git whitespace checks passed.
+- Tests used mocks and local Qdrant; no live Gemini API calls were required.
 
 ---
 
-## Key Concepts
+## Current Limitations
 
-### 1. Retrieval-Augmented Generation (RAG)
-
-RAG combines information retrieval with language generation. Instead of relying only on the model's existing knowledge, the application retrieves relevant document passages and provides them as context for generating answers.
-
-### 2. Semantic Search
-
-Semantic search retrieves information based on meaning rather than exact keyword matching. Document chunks and user queries are converted into embeddings to identify relevant passages.
-
-### 3. Agentic RAG
-
-In traditional RAG, retrieval generally follows a predefined pipeline. In Agentic RAG, an AI agent can use retrieval tools as part of its decision-making workflow.
-
-The main agent can decide when to search for information and use the retrieved content to formulate an answer.
-
-### 4. Subagent Delegation
-
-Deep Agents allows the main agent to delegate individual document-analysis tasks to specialized subagents.
-
-The chunk-analyst subagents focus on analyzing retrieved document passages, while the main agent coordinates the workflow and synthesizes the final response.
-
-### 5. Virtual Filesystem
-
-Retrieved document chunks are stored in the Deep Agents virtual filesystem. This allows subagents to access individual chunks through file paths rather than passing all retrieved content directly between agents.
-
-### 6. Document Chunking
-
-Large documents are divided into smaller chunks using `RecursiveCharacterTextSplitter`.
-
-A chunk size of 1,000 characters and an overlap of 200 characters help preserve contextual continuity between neighboring chunks.
+- Conversation history is not persisted across application restarts.
+- The optional retrieval score threshold requires corpus-specific configuration.
+- Semantic verification of a corrected answer is not independently repeated through a second validation call.
+- The standalone `agent.py` example uses a separate legacy in-memory indexing workflow.
 
 ---
 
-## Tech Stack
+## Future Improvements
 
-| Layer | Technology | Purpose |
-|---|---|---|
-| Programming Language | Python 3.12+ | Application development |
-| Frontend | Streamlit | Interactive document upload and chat interface |
-| RAG Framework | LangChain | Document processing, embeddings, vector search, and tools |
-| Agent Framework | Deep Agents | Agent orchestration and subagent delegation |
-| LLM Provider | Google Gemini | Context-aware answer generation |
-| Embedding Model | Gemini Embeddings | Document and query vector representations |
-| Vector Store | InMemoryVectorStore | Semantic document indexing and retrieval |
-| PDF Processing | pypdf | PDF text extraction |
-| Text Splitting | RecursiveCharacterTextSplitter | Document chunking |
-| Configuration | python-dotenv | Environment variable management |
-| Package Manager | uv | Dependency and virtual environment management |
-
----
-
-## Design Decisions
-
-| Design Choice | Reason |
-|---|---|
-| In-memory vector store | Keeps the application lightweight without requiring an external vector database |
-| Semantic retrieval | Finds relevant passages based on contextual meaning |
-| Agent-based retrieval | Allows the main agent to invoke retrieval tools when needed |
-| Subagent delegation | Separates document analysis from final answer synthesis |
-| Virtual filesystem | Provides structured access to retrieved document chunks |
-| Streamlit interface | Makes the application easy to interact with without requiring a separate frontend |
+- FastAPI backend integration.
+- Persistent conversation history.
+- Improved retrieval strategies and evaluation.
+- Application deployment.
+- Additional document formats and advanced document-processing capabilities.
 
 ---
 
 ## License
 
-This project is based on an open-source implementation. Refer to the original repository for its licensing terms.
+See the repository's license file for applicable licensing terms.

@@ -3,12 +3,28 @@
 from __future__ import annotations
 
 import json
+import logging
+import os
 import re
 import unicodedata
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from pydantic import BaseModel, Field
+
+logger = logging.getLogger(__name__)
+
+
+def _grounding_diagnostic(event: str, **fields) -> None:
+    """Print safe, structured grounding diagnostics to the application terminal."""
+    if os.environ.get("DOCUMIND_GROUNDING_DIAGNOSTICS", "1").casefold() not in {
+        "0", "false", "off", "no"
+    }:
+        print(
+            "[DocuMind grounding] "
+            + json.dumps({"event": event, **fields}, sort_keys=True, default=str),
+            flush=True,
+        )
 
 
 class AnswerValidation(BaseModel):
@@ -92,10 +108,28 @@ def validate_answer_once(
     """Review an answer once and allow at most one corrected response."""
     if not references:
         # No current-turn retrieval evidence means no draft can safely be shown.
+        logger.debug("Grounding rejected answer: no current-turn references.")
+        _grounding_diagnostic(
+            "validator_not_called",
+            reason="no_current_turn_references",
+            analyst_evidence_chars=len(evidence),
+            reference_count=0,
+            returned="safe_fallback",
+        )
         return _safe_answer(answer)
 
     source_checks = citation_issues(answer, references)
     if validation_model is None:
+        logger.debug("Grounding validation skipped: no semantic validator; citation issues=%d.", len(source_checks))
+        outcome = "safe_fallback" if source_checks else "original_answer"
+        _grounding_diagnostic(
+            "validator_not_called",
+            reason="validation_model_missing",
+            analyst_evidence_chars=len(evidence),
+            reference_count=len(references),
+            citation_issue_count=len(source_checks),
+            returned=outcome,
+        )
         return _safe_answer(answer) if source_checks else answer
 
     system_prompt = """You are a careful document-answer validator.
@@ -120,7 +154,18 @@ Draft answer:
         review = validation_model.with_structured_output(AnswerValidation).invoke(
             [SystemMessage(content=system_prompt), HumanMessage(content=user_content)]
         )
-    except Exception:
+    except Exception as exc:
+        logger.error(
+            "Structured grounding validation failed with %s; failing closed.",
+            type(exc).__name__,
+        )
+        _grounding_diagnostic(
+            "validator_exception",
+            exception_type=type(exc).__name__,
+            analyst_evidence_chars=len(evidence),
+            reference_count=len(references),
+            returned="safe_fallback",
+        )
         return _safe_answer(answer)
 
     corrected_answer = review.corrected_answer.strip()
@@ -131,17 +176,59 @@ Draft answer:
         and review.contradictions_handled
         and not source_checks
     )
+    logger.debug(
+        "Grounding result: grounded=%s citations_relevant=%s complete=%s contradictions_handled=%s; issue_categories=%s.",
+        review.grounded,
+        review.citations_relevant,
+        review.complete,
+        review.contradictions_handled,
+        ["citation" if "citation" in issue.casefold() else "semantic" for issue in [*review.issues, *source_checks]],
+    )
+    _grounding_diagnostic(
+        "validator_result",
+        called=True,
+        returned_successfully=True,
+        grounded=review.grounded,
+        citations_relevant=review.citations_relevant,
+        complete=review.complete,
+        contradictions_handled=review.contradictions_handled,
+        issue_categories=[
+            "citation" if "citation" in issue.casefold() else "semantic"
+            for issue in [*review.issues, *source_checks]
+        ],
+        deterministic_original_citation_issue_count=len(source_checks),
+    )
     if checks_passed:
+        _grounding_diagnostic("validator_decision", returned="original_answer")
         return answer
 
     # The validator's corrected_answer is the single permitted correction.
     if not corrected_answer or corrected_answer == answer:
+        _grounding_diagnostic(
+            "validator_decision",
+            returned="safe_fallback",
+            correction_present=bool(corrected_answer),
+            correction_changed=(corrected_answer != answer),
+        )
         return _safe_answer(answer)
     corrected_source_checks = citation_issues(corrected_answer, references)
     if corrected_source_checks:
+        logger.debug("Grounding rejected corrected answer: %d deterministic citation issues.", len(corrected_source_checks))
+        _grounding_diagnostic(
+            "validator_decision",
+            returned="safe_fallback",
+            corrected_citation_issue_count=len(corrected_source_checks),
+            corrected_issue_categories=["citation" for _ in corrected_source_checks],
+        )
         return _safe_answer(corrected_answer)
     # The corrected answer's citations have been checked deterministically.
     # Its semantic grounding is not independently re-reviewed with another LLM call.
+    logger.debug("Grounding accepted the single corrected answer after deterministic citation checks.")
+    _grounding_diagnostic(
+        "validator_decision",
+        returned="corrected_answer",
+        corrected_citation_issue_count=0,
+    )
     return corrected_answer
 
 

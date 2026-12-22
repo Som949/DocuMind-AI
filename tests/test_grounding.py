@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import sys
 
@@ -48,6 +49,22 @@ def test_references_are_read_from_search_tool_metadata():
         name="search_documentation",
     )
     assert references_from_messages([message]) == {("climate.pdf", 4)}
+
+
+def test_references_are_extracted_for_pdf_txt_and_markdown_sources():
+    messages = [
+        ToolMessage(
+            content="Reference JSON: " + json.dumps({"source": source, "page": page}),
+            tool_call_id=f"search-{index}",
+            name="search_documentation",
+        )
+        for index, (source, page) in enumerate(
+            [("Deadlock.pdf", 2), ("notes.txt", None), ("guide.md", None)]
+        )
+    ]
+    assert references_from_messages(messages) == {
+        ("Deadlock.pdf", 2), ("notes.txt", None), ("guide.md", None)
+    }
 
 
 def test_grounded_answer_with_valid_relevant_citation_passes_unchanged():

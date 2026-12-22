@@ -46,6 +46,19 @@ from retrieval import DEFAULT_RETRIEVAL_CONFIG, RetrievalConfig, retrieve_docume
 
 
 logger = logging.getLogger(__name__)
+GROUNDING_DIAGNOSTICS = os.environ.get("DOCUMIND_GROUNDING_DIAGNOSTICS", "1").casefold() not in {
+    "0", "false", "off", "no"
+}
+
+
+def grounding_diagnostic(event: str, **fields) -> None:
+    """Print safe, structured pipeline diagnostics to the Streamlit terminal."""
+    if GROUNDING_DIAGNOSTICS:
+        print(
+            "[DocuMind grounding] "
+            + json.dumps({"event": event, **fields}, sort_keys=True, default=str),
+            flush=True,
+        )
 
 EMBEDDING_BATCH_SIZE = 20
 EMBEDDING_REQUEST_INTERVAL_SECONDS = 5.0
@@ -706,6 +719,20 @@ def build_agent(
             File paths where retrieved chunks were saved under /retrieved/.
         """
         retrieved_docs = retrieve_documents(vector_store, query, retrieval_config)
+        grounding_diagnostic(
+            "retrieval",
+            retained_chunk_files=len(retrieved_docs),
+            sources_pages=sorted({
+                (str(doc.metadata.get("source", "unknown")), doc.metadata.get("page"))
+                for doc in retrieved_docs
+            }),
+            chunk_ids=sorted({str(doc.metadata["chunk_id"]) for doc in retrieved_docs if doc.metadata.get("chunk_id")}),
+        )
+        logger.debug(
+            "Search retained %d chunks for query; sources/pages=%s.",
+            len(retrieved_docs),
+            sorted({(str(doc.metadata.get("source", "unknown")), doc.metadata.get("page")) for doc in retrieved_docs}),
+        )
         batch_id = uuid.uuid4().hex[:8]
         uploads: list[tuple[str, bytes]] = []
         saved_paths: list[str] = []
@@ -794,17 +821,107 @@ def create_agent_graph(deep_agent, validation_model=None):
         answer_id = f"answer-{messages[-1].id or uuid.uuid4()}"
         try:
             input_count = len(messages)
+            grounding_diagnostic(
+                "agent_input",
+                turn_id=messages[-1].id,
+                input_message_count=input_count,
+            )
             result = deep_agent.invoke(
                 {"messages": messages},
                 config={"max_concurrency": MAX_ANALYST_CONCURRENCY},
             )
             result_messages = result.get("messages", [])
             new_messages = result_messages[input_count:]
+            calls = [
+                {"name": call.get("name"), "id": call.get("id")}
+                for message in new_messages
+                if isinstance(message, AIMessage)
+                for call in message.tool_calls
+            ]
+            tool_results = [
+                {
+                    "name": message.name,
+                    "tool_call_id": message.tool_call_id,
+                    "content_chars": len(message.content) if isinstance(message.content, str) else 0,
+                }
+                for message in new_messages if isinstance(message, ToolMessage)
+            ]
+            grounding_diagnostic(
+                "agent_output",
+                turn_id=messages[-1].id,
+                returned_message_count=len(result_messages),
+                new_message_count=len(new_messages),
+                tool_calls=calls,
+                tool_results=tool_results,
+                search_documentation_called=any(call["name"] == "search_documentation" for call in calls),
+            )
+            current_turn_tool_ids = {
+                call.get("id"): call.get("name")
+                for message in new_messages
+                if isinstance(message, AIMessage)
+                for call in message.tool_calls
+                if call.get("id")
+            }
+            search_tool_ids = {
+                call_id for call_id, name in current_turn_tool_ids.items()
+                if name == "search_documentation"
+            }
+            search_results = [
+                message for message in new_messages
+                if isinstance(message, ToolMessage)
+                and (message.name == "search_documentation" or message.tool_call_id in search_tool_ids)
+            ]
+            retrieved_file_count = 0
+            for message in search_results:
+                if isinstance(message.content, str):
+                    match = re.search(r"Saved\s+(\d+)\s+document chunks", message.content, re.IGNORECASE)
+                    if match:
+                        retrieved_file_count += int(match.group(1))
+            task_call_ids = {
+                call.get("id")
+                for message in new_messages
+                if isinstance(message, AIMessage)
+                for call in message.tool_calls
+                if call.get("name") == "task" and call.get("id")
+            }
+            task_results = [
+                message for message in new_messages
+                if isinstance(message, ToolMessage)
+                and (message.name == "task" or message.tool_call_id in task_call_ids)
+            ]
             assistant_messages = [
                 message
                 for message in new_messages
                 if isinstance(message, AIMessage) and not message.tool_calls
             ]
+            logger.debug(
+                "Current turn messages: %d ToolMessages, %d task calls, %d task results.",
+                sum(isinstance(message, ToolMessage) for message in new_messages),
+                len(task_call_ids),
+                len(task_results),
+            )
+            grounding_diagnostic(
+                "message_matching",
+                turn_id=messages[-1].id,
+                current_turn_tool_message_count=sum(isinstance(message, ToolMessage) for message in new_messages),
+                search_result_count=len(search_results),
+                retrieved_chunk_file_count=retrieved_file_count,
+                current_turn_reference_count=len(references_from_messages(new_messages)),
+                task_call_count=len(task_call_ids),
+                matching_task_result_count=len(task_results),
+                analyst_evidence_chars=sum(
+                    len(message.content) if isinstance(message.content, str) else 0
+                    for message in task_results
+                ),
+                final_assistant_answer_found=bool(assistant_messages),
+                input_count_prefix_present=(
+                    len(result_messages) >= input_count
+                    and all(
+                        getattr(result_messages[index], "id", None) == getattr(message, "id", None)
+                        for index, message in enumerate(messages)
+                    )
+                ),
+            )
 
             if assistant_messages:
                 answer = assistant_messages[-1]
@@ -814,12 +931,7 @@ def create_agent_graph(deep_agent, validation_model=None):
                 ):
                     answer_text = answer.text
                     if validation_model is not None:
-                        evidence = "\n\n".join(
-                            str(message.content)
-                            for message in new_messages
-                            if isinstance(message, ToolMessage)
-                            and message.name == "task"
-                        )
+                        evidence = "\n\n".join(str(message.content) for message in task_results)
                         question = next(
                             (
                                 message.text
@@ -828,14 +940,21 @@ def create_agent_graph(deep_agent, validation_model=None):
                             ),
                             "",
                         )
+                        references = references_from_messages(new_messages)
+                        logger.debug(
+                            "Grounding input: %d references, %d chars of analyst evidence.",
+                            len(references), len(evidence),
+                        )
                         answer_text = validate_answer_once(
                             question=question,
                             answer=answer_text,
                             evidence=evidence,
-                            references=references_from_messages(
-                                new_messages
-                            ),
+                            references=references,
                             validation_model=validation_model,
+                        )
+                        grounding_diagnostic(
+                            "answer_returned",
+                            outcome=("safe_fallback" if answer_text.startswith("I couldn't verify a sufficiently grounded answer") else "validated_answer"),
                         )
                     return {
                         "messages": [
@@ -852,6 +971,7 @@ def create_agent_graph(deep_agent, validation_model=None):
                 ]
             }
         except Exception as exc:
+            grounding_diagnostic("agent_exception", exception_type=type(exc).__name__)
             return {
                 "messages": [
                     AIMessage(

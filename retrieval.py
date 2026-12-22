@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 import logging
+import os
 from typing import Any
 
 from langchain_core.documents import Document
@@ -64,14 +66,41 @@ def retrieve_documents(
         seen.add(key)
         documents.append(document)
 
-    sources = sorted(
-        {str(doc.metadata.get("source", "unknown")) for doc in documents}
+    source_pages = sorted(
+        {(str(doc.metadata.get("source", "unknown")), doc.metadata.get("page")) for doc in documents}
     )
-    logger.info(
-        "Retrieval: %d candidates, %d retained after score filtering/deduplication; sources=%s; no_evidence=%s.",
+    logger.debug(
+        "Retrieval: %d candidates, %d retained after score filtering/deduplication; sources/pages=%s; threshold=%s; no_evidence=%s.",
         len(scored),
         len(documents),
-        sources,
+        source_pages,
+        config.min_score,
         not documents,
     )
+    if os.environ.get("DOCUMIND_GROUNDING_DIAGNOSTICS", "1").casefold() not in {
+        "0", "false", "off", "no"
+    }:
+        print(
+            "[DocuMind grounding] "
+            + json.dumps(
+                {
+                    "event": "retrieval_candidates",
+                    "candidate_count": len(scored),
+                    "retained_count": len(documents),
+                    "min_score": config.min_score,
+                    "candidates": [
+                        {
+                            "source": doc.metadata.get("source", "unknown"),
+                            "page": doc.metadata.get("page"),
+                            "chunk_id": doc.metadata.get("chunk_id"),
+                            "score": score,
+                        }
+                        for doc, score in scored
+                    ],
+                },
+                sort_keys=True,
+                default=str,
+            ),
+            flush=True,
+        )
     return documents

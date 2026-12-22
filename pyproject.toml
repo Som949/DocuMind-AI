@@ -16,4 +16,6 @@ dependencies = [
     "requests>=2.34.2",
     "streamlit>=1.59.2",
     "langsmith>=0.10.6",
+    "langchain-qdrant>=1.2.0",
+    "qdrant-client>=1.15.1",
 ]

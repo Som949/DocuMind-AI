@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import hashlib
 import io
+import json
 import logging
+import os
+from pathlib import Path
 import random
 import re
+import threading
 import time
 import uuid
 
@@ -18,11 +23,12 @@ from langchain.messages import HumanMessage
 from langchain_core.messages import AIMessage
 from langchain.tools import tool
 from langchain_core.documents import Document
-from langchain_core.vectorstores import InMemoryVectorStore
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langchain_openai import OpenAIEmbeddings
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from langchain_qdrant import QdrantVectorStore
+from qdrant_client import QdrantClient, models
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
 from dotenv import load_dotenv
@@ -45,6 +51,17 @@ EMBEDDING_MAX_RETRIES = 5
 EMBEDDING_RETRY_BASE_SECONDS = 5.0
 EMBEDDING_RETRY_MAX_DELAY_SECONDS = 60.0
 EMBEDDING_RETRY_MAX_TOTAL_SECONDS = 300.0
+PROJECT_DATA_DIR = Path(__file__).resolve().parent / "data" / "qdrant"
+QDRANT_MANIFEST_PATH = PROJECT_DATA_DIR / "index_manifest.json"
+QDRANT_UPSERT_BATCH_SIZE = 64
+QDRANT_INDEX_LOCK = threading.RLock()
+
+
+@st.cache_resource
+def get_qdrant_client(storage_path: str) -> QdrantClient:
+    """Reuse one local Qdrant client per Streamlit process and data directory."""
+    Path(storage_path).mkdir(parents=True, exist_ok=True)
+    return QdrantClient(path=storage_path)
 
 
 def is_rate_limit_error(error: Exception) -> bool:
@@ -86,13 +103,12 @@ def retry_delay_from_error(error: Exception) -> float | None:
     return None
 
 
-def add_documents_in_batches(
-    vector_store: InMemoryVectorStore,
+def embed_documents_in_batches(
     embeddings: GoogleGenerativeAIEmbeddings,
     chunks: list[Document],
     progress_callback=None,
     embedding_cache: dict[str, list[float]] | None = None,
-) -> None:
+) -> list[list[float]]:
     """Pace Gemini requests, cache successful vectors, and retry 429 batches."""
     if embedding_cache is None:
         embedding_cache = {}
@@ -213,20 +229,202 @@ def add_documents_in_batches(
             total_chunks,
         )
 
-    # Populate this attempt's new vector store from the persistent per-file cache.
-    # A failed build can then be retried without re-embedding successful batches.
-    for document, key in zip(chunks, chunk_keys, strict=True):
-        vector = embedding_cache[key]
-        document_id = document.id or str(uuid.uuid4())
-        vector_store.store[document_id] = {
-            "id": document_id,
-            "vector": vector,
-            "text": document.page_content,
-            "metadata": document.metadata,
-        }
-
     if progress_callback:
         progress_callback(total_chunks, total_chunks, f"Indexed {total_chunks}/{total_chunks} chunks.")
+    return [embedding_cache[key] for key in chunk_keys]
+
+
+def collection_name_for_dataset(dataset_id: str) -> str:
+    """Return a stable, Qdrant-safe collection name for one uploaded file set."""
+    digest = hashlib.sha256(dataset_id.encode("utf-8")).hexdigest()
+    return f"documind_{digest}"
+
+
+def document_set_id(documents: list[Document]) -> str:
+    """Create a stable fallback dataset ID from document sources and content."""
+    digest = hashlib.sha256()
+    keyed_documents = sorted(
+        (str(document.metadata.get("source", "")), document.page_content)
+        for document in documents
+    )
+    for source, content in keyed_documents:
+        digest.update(source.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(content.encode("utf-8"))
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def chunks_fingerprint(chunks: list[Document]) -> str:
+    """Identify the exact text and source metadata represented by an index."""
+    digest = hashlib.sha256()
+    for document in chunks:
+        for value in (
+            str(document.metadata.get("source", "")),
+            document.page_content,
+        ):
+            encoded = value.encode("utf-8")
+            digest.update(len(encoded).to_bytes(8, "big"))
+            digest.update(encoded)
+    return digest.hexdigest()
+
+
+def load_qdrant_manifest(path: Path) -> dict:
+    """Read index completion metadata, treating invalid files as empty."""
+    try:
+        with path.open("r", encoding="utf-8") as manifest_file:
+            manifest = json.load(manifest_file)
+        return manifest if isinstance(manifest, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except (OSError, json.JSONDecodeError):
+        logger.warning("Qdrant index manifest is unreadable; existing collections will be checked as incomplete.")
+        return {}
+
+
+def save_qdrant_manifest(path: Path, manifest: dict) -> None:
+    """Atomically save completed-index metadata next to the local Qdrant store."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        with temporary_path.open("w", encoding="utf-8") as manifest_file:
+            json.dump(manifest, manifest_file, indent=2, sort_keys=True)
+            manifest_file.flush()
+            os.fsync(manifest_file.fileno())
+        os.replace(temporary_path, path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
+
+def open_or_build_qdrant_index(
+    client: QdrantClient,
+    embeddings: GoogleGenerativeAIEmbeddings,
+    chunks: list[Document],
+    dataset_id: str,
+    progress_callback=None,
+    embedding_cache: dict[str, list[float]] | None = None,
+    manifest_path: Path = QDRANT_MANIFEST_PATH,
+) -> tuple[QdrantVectorStore, bool]:
+    """Reuse a complete persistent collection or build it with cached batched embeddings."""
+    if not chunks:
+        raise ValueError("No document chunks were created for indexing.")
+
+    collection_name = collection_name_for_dataset(dataset_id)
+    current_fingerprint = chunks_fingerprint(chunks)
+    with QDRANT_INDEX_LOCK:
+        manifest = load_qdrant_manifest(manifest_path)
+        manifest_entry = manifest.get(collection_name, {})
+        collection_exists = client.collection_exists(collection_name)
+
+        if collection_exists and manifest_entry.get("status") == "complete":
+            expected_count = manifest_entry.get("chunk_count")
+            actual_count = client.count(collection_name, exact=True).count
+            collection_vectors = client.get_collection(collection_name).config.params.vectors
+            if isinstance(collection_vectors, dict):
+                collection_vectors = collection_vectors.get("")
+            actual_vector_size = getattr(collection_vectors, "size", None)
+            if (
+                expected_count == len(chunks)
+                and actual_count == len(chunks)
+                and manifest_entry.get("vector_size") == actual_vector_size
+                and manifest_entry.get("chunks_fingerprint") == current_fingerprint
+            ):
+                logger.info(
+                    "Reusing complete Qdrant collection %s with %d chunks; skipping Gemini embeddings.",
+                    collection_name,
+                    actual_count,
+                )
+                if progress_callback:
+                    progress_callback(actual_count, actual_count, "Reused the existing document index.")
+                return (
+                    QdrantVectorStore(
+                        client=client,
+                        collection_name=collection_name,
+                        embedding=embeddings,
+                        validate_collection_config=False,
+                    ),
+                    True,
+                )
+
+        if collection_exists:
+            logger.warning(
+                "Removing incomplete or mismatched Qdrant collection %s before rebuilding.",
+                collection_name,
+            )
+            client.delete_collection(collection_name)
+        manifest.pop(collection_name, None)
+
+        vectors = embed_documents_in_batches(
+            embeddings,
+            chunks,
+            progress_callback=progress_callback,
+            embedding_cache=embedding_cache,
+        )
+        vector_size = len(vectors[0])
+        if any(len(vector) != vector_size for vector in vectors):
+            raise ValueError("Gemini returned embeddings with inconsistent dimensions.")
+
+        client.create_collection(
+            collection_name=collection_name,
+            vectors_config=models.VectorParams(
+                size=vector_size,
+                distance=models.Distance.COSINE,
+            ),
+        )
+
+        for start in range(0, len(chunks), QDRANT_UPSERT_BATCH_SIZE):
+            points = []
+            for index in range(start, min(start + QDRANT_UPSERT_BATCH_SIZE, len(chunks))):
+                document = chunks[index]
+                document_key = hashlib.sha256(
+                    document.page_content.encode("utf-8")
+                ).hexdigest()
+                source = str(document.metadata.get("source", ""))
+                point_id = str(
+                    uuid.uuid5(
+                        uuid.NAMESPACE_URL,
+                        f"{collection_name}:{index}:{source}:{document_key}",
+                    )
+                )
+                points.append(
+                    models.PointStruct(
+                        id=point_id,
+                        vector=vectors[index],
+                        payload={
+                            "page_content": document.page_content,
+                            "metadata": document.metadata,
+                        },
+                    )
+                )
+            client.upsert(collection_name=collection_name, points=points, wait=True)
+
+        indexed_count = client.count(collection_name, exact=True).count
+        if indexed_count != len(chunks):
+            raise RuntimeError(
+                f"Qdrant stored {indexed_count} of {len(chunks)} expected document chunks."
+            )
+
+        vector_store = QdrantVectorStore(
+            client=client,
+            collection_name=collection_name,
+            embedding=embeddings,
+            validate_collection_config=False,
+        )
+        manifest[collection_name] = {
+            "status": "complete",
+            "dataset_id": dataset_id,
+            "chunk_count": len(chunks),
+            "vector_size": vector_size,
+            "chunks_fingerprint": current_fingerprint,
+            "completed_at": datetime.now(timezone.utc).isoformat(),
+        }
+        save_qdrant_manifest(manifest_path, manifest)
+        logger.info(
+            "Indexed %d chunks into persistent Qdrant collection %s.",
+            len(chunks),
+            collection_name,
+        )
+        return vector_store, False
 
 
 def apply_dashboard_theme() -> None:
@@ -414,19 +612,21 @@ def build_agent(
     documents: list[Document],
     progress_callback=None,
     embedding_cache: dict[str, list[float]] | None = None,
+    dataset_id: str | None = None,
 ):
-    """Build the session-local vector index, Deep Agent, and graph workflow."""
+    """Open or build a persistent document index, then create the agent workflow."""
     embeddings = GoogleGenerativeAIEmbeddings(
     model="gemini-embedding-001"
 )
-    vector_store = InMemoryVectorStore(embeddings)
     splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
     chunks = splitter.split_documents(documents)
-    add_documents_in_batches(
-        vector_store,
+    qdrant_client = get_qdrant_client(str(PROJECT_DATA_DIR))
+    vector_store, _index_reused = open_or_build_qdrant_index(
+        qdrant_client,
         embeddings,
         chunks,
-        progress_callback,
+        dataset_id or document_set_id(documents),
+        progress_callback=progress_callback,
         embedding_cache=embedding_cache,
     )
 
@@ -546,6 +746,71 @@ def final_text(result: dict) -> str:
     return "The agent completed the request but did not return a text response."
 
 
+def new_conversation() -> dict[str, str]:
+    """Create metadata for an independent LangGraph conversation thread."""
+    now = datetime.now(timezone.utc).isoformat()
+    return {
+        "thread_id": str(uuid.uuid4()),
+        "title": "New Chat",
+        "created_at": now,
+        "updated_at": now,
+    }
+
+
+def conversation_title(question: str) -> str:
+    """Make a short readable title from the first user question."""
+    title = re.sub(r"\s+", " ", question).strip()
+    title = re.sub(r"^(?:what is|what are|explain|describe|tell me about)\s+", "", title, flags=re.IGNORECASE)
+    title = re.sub(r"[?!.,:;]+$", "", title).strip()
+    words = title.split()[:7]
+    title = " ".join(words).title()
+    if len(title) > 42:
+        title = title[:39].rsplit(" ", 1)[0] + "…"
+    return title or "New Chat"
+
+
+def thread_messages(graph, thread_id: str):
+    """Read a conversation's messages from its LangGraph checkpoint."""
+    snapshot = graph.get_state(
+        {"configurable": {"thread_id": thread_id}}
+    )
+    if not snapshot or not snapshot.values:
+        return []
+    return snapshot.values.get("messages", [])
+
+
+def initialize_conversations() -> None:
+    """Initialize chat metadata and retain an existing Phase 2 thread if present."""
+    if "conversations" not in st.session_state:
+        thread_id = st.session_state.get("thread_id") or str(uuid.uuid4())
+        legacy_messages = st.session_state.get("messages", [])
+        first_question = next(
+            (message.get("content", "") for message in legacy_messages if message.get("role") == "user"),
+            "",
+        )
+        now = datetime.now(timezone.utc).isoformat()
+        st.session_state.conversations = [
+            {
+                "thread_id": thread_id,
+                "title": conversation_title(first_question) if first_question else "New Chat",
+                "created_at": now,
+                "updated_at": now,
+            }
+        ]
+        st.session_state.active_thread_id = thread_id
+
+    conversation_ids = {
+        conversation["thread_id"] for conversation in st.session_state.conversations
+    }
+    if st.session_state.get("active_thread_id") not in conversation_ids:
+        if st.session_state.conversations:
+            st.session_state.active_thread_id = st.session_state.conversations[0]["thread_id"]
+        else:
+            conversation = new_conversation()
+            st.session_state.conversations = [conversation]
+            st.session_state.active_thread_id = conversation["thread_id"]
+
+
 def main() -> None:
     st.set_page_config(page_title="Document Q&A", page_icon="📚", layout="wide")
     apply_dashboard_theme()
@@ -563,12 +828,15 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
-    if "thread_id" not in st.session_state:
-        st.session_state.thread_id = str(uuid.uuid4())
+    initialize_conversations()
 
     with st.sidebar:
+        if st.button("＋ New Chat", use_container_width=True, key="new_chat"):
+            conversation = new_conversation()
+            st.session_state.conversations.insert(0, conversation)
+            st.session_state.active_thread_id = conversation["thread_id"]
+            st.rerun()
+
         st.markdown("### ◈ Knowledge base")
         uploaded_files = st.file_uploader(
             "Upload one or more files",
@@ -601,11 +869,13 @@ def main() -> None:
                         documents,
                         progress_callback=update_indexing_progress,
                         embedding_cache=embedding_cache,
+                        dataset_id=current_file_set,
                     )
                 st.session_state.agent = agent
                 st.session_state.file_set_id = current_file_set
-                st.session_state.messages = []
-                st.session_state.thread_id = str(uuid.uuid4())
+                conversation = new_conversation()
+                st.session_state.conversations = [conversation]
+                st.session_state.active_thread_id = conversation["thread_id"]
                 indexing_progress.progress(1.0, text="Document indexing complete.")
                 st.success(f"Indexed {len(documents)} files into {chunk_count} chunks.")
             except Exception as exc:
@@ -616,32 +886,115 @@ def main() -> None:
                 st.warning("The selected files changed. Process them before asking questions.")
 
         if st.button("Clear conversation", use_container_width=True):
-            st.session_state.messages = []
-            st.session_state.thread_id = str(uuid.uuid4())
+            active_thread_id = st.session_state.active_thread_id
+            graph = st.session_state.get("agent")
+            if graph is not None and hasattr(graph.checkpointer, "delete_thread"):
+                graph.checkpointer.delete_thread(active_thread_id)
+            st.session_state.conversations = [
+                conversation
+                for conversation in st.session_state.conversations
+                if conversation["thread_id"] != active_thread_id
+            ]
+            conversation = new_conversation()
+            st.session_state.conversations.insert(0, conversation)
+            st.session_state.active_thread_id = conversation["thread_id"]
             st.rerun()
 
-    for message in st.session_state.messages:
+        st.markdown("### Recent Chats")
+        recent_conversations = sorted(
+            st.session_state.conversations,
+            key=lambda item: item.get("updated_at", item["created_at"]),
+            reverse=True,
+        )
+        for conversation in recent_conversations:
+            thread_id = conversation["thread_id"]
+            title = conversation["title"]
+            sidebar_title = title if len(title) <= 30 else title[:27] + "…"
+            select_column, delete_column = st.columns([0.82, 0.18])
+            with select_column:
+                if st.button(
+                    sidebar_title,
+                    key=f"select_chat_{thread_id}",
+                    type="primary" if thread_id == st.session_state.active_thread_id else "secondary",
+                    use_container_width=True,
+                    help=title,
+                ):
+                    st.session_state.active_thread_id = thread_id
+                    st.rerun()
+            with delete_column:
+                if st.button("×", key=f"delete_chat_{thread_id}", help=f"Delete {title}"):
+                    graph = st.session_state.get("agent")
+                    checkpointer = getattr(graph, "checkpointer", None)
+                    try:
+                        if checkpointer is not None:
+                            delete_thread = getattr(checkpointer, "delete_thread", None)
+                            if delete_thread is None:
+                                st.warning(
+                                    "This checkpointer does not support deleting saved checkpoints. "
+                                    "The chat will be removed from this sidebar, but its checkpoint "
+                                    "may remain in memory until the app restarts."
+                                )
+                            else:
+                                delete_thread(thread_id)
+                    except Exception as exc:
+                        st.error(f"Could not delete this conversation checkpoint: {exc}")
+                        st.stop()
+
+                    st.session_state.conversations = [
+                        item
+                        for item in st.session_state.conversations
+                        if item["thread_id"] != thread_id
+                    ]
+                    if st.session_state.active_thread_id == thread_id:
+                        remaining = st.session_state.conversations
+                        if remaining:
+                            next_conversation = max(
+                                remaining,
+                                key=lambda item: item.get("updated_at", item["created_at"]),
+                            )
+                        else:
+                            next_conversation = new_conversation()
+                            st.session_state.conversations.insert(0, next_conversation)
+                        st.session_state.active_thread_id = next_conversation["thread_id"]
+                    st.rerun()
+
+    active_thread_id = st.session_state.active_thread_id
+    active_messages = (
+        thread_messages(st.session_state.agent, active_thread_id)
+        if "agent" in st.session_state
+        else []
+    )
+    for message in active_messages:
         with st.chat_message(message["role"]):
-            st.markdown(message["content"])
+            st.markdown(message.content)
 
     question = st.chat_input(
         "Ask a question about your documents",
         disabled="agent" not in st.session_state,
     )
     if question:
+        conversation = next(
+            item
+            for item in st.session_state.conversations
+            if item["thread_id"] == active_thread_id
+        )
+        pending_turn = st.session_state.get("pending_turn")
         if (
-            st.session_state.messages
-            and st.session_state.messages[-1]["role"] == "user"
-            and st.session_state.messages[-1]["content"] == question
+            pending_turn
+            and pending_turn["thread_id"] == active_thread_id
+            and pending_turn["question"] == question
         ):
-            user_message = st.session_state.messages[-1]
+            user_message_id = pending_turn["message_id"]
         else:
-            user_message = {
-                "role": "user",
-                "content": question,
-                "id": str(uuid.uuid4()),
+            user_message_id = str(uuid.uuid4())
+            st.session_state.pending_turn = {
+                "thread_id": active_thread_id,
+                "question": question,
+                "message_id": user_message_id,
             }
-            st.session_state.messages.append(user_message)
+        if not active_messages:
+            conversation["title"] = conversation_title(question)
+        conversation["updated_at"] = datetime.now(timezone.utc).isoformat()
         with st.chat_message("user"):
             st.markdown(question)
 
@@ -654,27 +1007,24 @@ def main() -> None:
                             "messages": [
                                 HumanMessage(
                                     content=question,
-                                    id=user_message["id"],
+                                    id=user_message_id,
                                 )
                             ]
                         },
                         config={
                             "configurable": {
-                                "thread_id": st.session_state.thread_id
+                                "thread_id": active_thread_id
                             }
                         },
                     )
                     answer = final_text(result)
+                    if result.get("messages") and isinstance(
+                        result["messages"][-1], AIMessage
+                    ):
+                        st.session_state.pop("pending_turn", None)
                 except Exception as exc:
                     answer = f"I couldn't answer that question: {exc}"
             st.markdown(answer)
-
-        answer_message = result.get("messages", [])[-1] if result else None
-        answer_id = getattr(answer_message, "id", None) or f"answer-{user_message['id']}"
-        if not any(message.get("id") == answer_id for message in st.session_state.messages):
-            st.session_state.messages.append(
-                {"role": "assistant", "content": answer, "id": answer_id}
-            )
 
     if "agent" not in st.session_state:
         st.info("Upload and process at least one document to begin.")

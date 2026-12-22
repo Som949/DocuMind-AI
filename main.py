@@ -20,7 +20,7 @@ from deepagents import create_deep_agent
 from deepagents.backends import StateBackend
 from langchain.chat_models import init_chat_model
 from langchain.messages import HumanMessage
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, ToolMessage
 from langchain.tools import tool
 from langchain_core.documents import Document
 from langgraph.checkpoint.memory import InMemorySaver
@@ -41,6 +41,8 @@ from prompts import (
     RAG_WORKFLOW_INSTRUCTIONS,
     SUBAGENT_DELEGATION_INSTRUCTIONS,
 )
+from grounding import references_from_messages, validate_answer_once
+from retrieval import DEFAULT_RETRIEVAL_CONFIG, RetrievalConfig, retrieve_documents
 
 
 logger = logging.getLogger(__name__)
@@ -55,6 +57,7 @@ PROJECT_DATA_DIR = Path(__file__).resolve().parent / "data" / "qdrant"
 QDRANT_MANIFEST_PATH = PROJECT_DATA_DIR / "index_manifest.json"
 QDRANT_UPSERT_BATCH_SIZE = 64
 QDRANT_INDEX_LOCK = threading.RLock()
+MAX_ANALYST_CONCURRENCY = 3
 
 
 @st.cache_resource
@@ -673,6 +676,7 @@ def build_agent(
     progress_callback=None,
     embedding_cache: dict[str, list[float]] | None = None,
     dataset_id: str | None = None,
+    retrieval_config: RetrievalConfig = DEFAULT_RETRIEVAL_CONFIG,
 ):
     """Open or build a persistent document index, then create the agent workflow."""
     embeddings = GoogleGenerativeAIEmbeddings(
@@ -701,10 +705,11 @@ def build_agent(
         Returns:
             File paths where retrieved chunks were saved under /retrieved/.
         """
-        retrieved_docs = vector_store.similarity_search(query, k=min(4, len(chunks)))
+        retrieved_docs = retrieve_documents(vector_store, query, retrieval_config)
         batch_id = uuid.uuid4().hex[:8]
         uploads: list[tuple[str, bytes]] = []
         saved_paths: list[str] = []
+        reference_records: list[str] = []
 
         for index, doc in enumerate(retrieved_docs, start=1):
             path = f"/retrieved/{batch_id}/chunk_{index}.md"
@@ -716,39 +721,66 @@ def build_agent(
                 header_lines.append(f"# Page: {doc.metadata['page']}")
             if chunk_index is not None:
                 header_lines.append(f"# Chunk: {chunk_index}")
+            if doc.metadata.get("start_index") is not None:
+                header_lines.append(f"# Start index: {doc.metadata['start_index']}")
             if chunk_id:
                 header_lines.append(f"# Chunk ID: {chunk_id}")
             content = "\n".join(header_lines) + f"\n\n{doc.page_content}"
             uploads.append((path, content.encode("utf-8")))
             saved_paths.append(path)
+            preview = re.sub(r"\s+", " ", doc.page_content).strip()[:240]
+            reference_records.append(
+                "Reference JSON: "
+                + json.dumps(
+                    {
+                        "source": source,
+                        "page": doc.metadata.get("page"),
+                        "chunk_id": chunk_id,
+                        "chunk_index": chunk_index,
+                        "start_index": doc.metadata.get("start_index"),
+                        "path": path,
+                        "preview": preview,
+                    },
+                    ensure_ascii=False,
+                )
+            )
 
-        backend.upload_files(uploads)
-        return f"Saved {len(saved_paths)} document chunks:\n" + "\n".join(saved_paths)
+        if uploads:
+            backend.upload_files(uploads)
+        return (
+            f"Saved {len(saved_paths)} document chunks:\n"
+            + "\n".join(saved_paths)
+            + "\nRetrieved source references:\n"
+            + "\n".join(reference_records)
+        )
 
     instructions = (
-        RAG_WORKFLOW_INSTRUCTIONS
+        RAG_WORKFLOW_INSTRUCTIONS.format(
+            max_concurrent_analysts=MAX_ANALYST_CONCURRENCY
+        )
         + "\n\n"
-        + SUBAGENT_DELEGATION_INSTRUCTIONS.format(max_concurrent_analysts=3)
+        + SUBAGENT_DELEGATION_INSTRUCTIONS.format(
+            max_concurrent_analysts=MAX_ANALYST_CONCURRENCY
+        )
     )
     analyst = {
         "name": "chunk-analyst",
         "description": "Analyze one retrieved document chunk for the user's question.",
         "system_prompt": CHUNK_ANALYST_INSTRUCTIONS,
     }
+    model = init_chat_model(model="google_genai:gemini-3.5-flash-lite")
     deep_agent = create_deep_agent(
-        model=init_chat_model(
-    model="google_genai:gemini-3.5-flash-lite"
-),
+        model=model,
         tools=[search_documentation],
         backend=backend,
         system_prompt=instructions,
         subagents=[analyst],
     )
-    graph = create_agent_graph(deep_agent)
+    graph = create_agent_graph(deep_agent, validation_model=model)
     return graph, len(chunks)
 
 
-def create_agent_graph(deep_agent):
+def create_agent_graph(deep_agent, validation_model=None):
     """Compile the existing Deep Agent node with in-memory thread checkpoints."""
 
     def agent_node(state: MessagesState) -> dict[str, list[AIMessage]]:
@@ -761,9 +793,13 @@ def create_agent_graph(deep_agent):
 
         answer_id = f"answer-{messages[-1].id or uuid.uuid4()}"
         try:
-            result = deep_agent.invoke({"messages": messages})
             input_count = len(messages)
-            new_messages = result.get("messages", [])[input_count:]
+            result = deep_agent.invoke(
+                {"messages": messages},
+                config={"max_concurrency": MAX_ANALYST_CONCURRENCY},
+            )
+            result_messages = result.get("messages", [])
+            new_messages = result_messages[input_count:]
             assistant_messages = [
                 message
                 for message in new_messages
@@ -776,7 +812,36 @@ def create_agent_graph(deep_agent):
                 if (isinstance(content, str) and content.strip()) or (
                     isinstance(content, list) and content
                 ):
-                    return {"messages": [answer.model_copy(update={"id": answer_id})]}
+                    answer_text = answer.text
+                    if validation_model is not None:
+                        evidence = "\n\n".join(
+                            str(message.content)
+                            for message in new_messages
+                            if isinstance(message, ToolMessage)
+                            and message.name == "task"
+                        )
+                        question = next(
+                            (
+                                message.text
+                                for message in reversed(messages)
+                                if isinstance(message, HumanMessage)
+                            ),
+                            "",
+                        )
+                        answer_text = validate_answer_once(
+                            question=question,
+                            answer=answer_text,
+                            evidence=evidence,
+                            references=references_from_messages(
+                                new_messages
+                            ),
+                            validation_model=validation_model,
+                        )
+                    return {
+                        "messages": [
+                            AIMessage(content=answer_text, id=answer_id)
+                        ]
+                    }
 
             return {
                 "messages": [

@@ -6,8 +6,10 @@ from langchain.messages import HumanMessage
 
 max_concurrent_analysts = 3
 
-INSTUCTUTIONS = (
-    RAG_WORKFLOW_INSTRUCTIONS
+INSTRUCTIONS = (
+    RAG_WORKFLOW_INSTRUCTIONS.format(
+        max_concurrent_analysts=max_concurrent_analysts
+    )
     + "\n\n"
     + "="*80
     + "\n\n"
@@ -19,8 +21,9 @@ INSTUCTUTIONS = (
 chunk_analyst_subagent = {
     "name": "chunk-analyst",
     "description": (
-        "analyse one retreived documentation chunk file"
-        "Pass the use question and a single file path under /retrieved/."
+        "Analyze one retrieved documentation chunk file. "
+        "The task should include the user's question and a single "
+        "file path under /retrieved/."
     ),
     "system_prompt": CHUNK_ANALYST_INSTRUCTIONS
 }
@@ -34,14 +37,22 @@ agent = create_deep_agent(
     model=model,
     tools=[search_documentation],
     backend=backend,
-    system_prompt=INSTUCTUTIONS,
+    system_prompt=INSTRUCTIONS,
     subagents=[chunk_analyst_subagent]
 )
 
-example_query = "what are the cause of climate change"
+# example_query = "what are the cause of climate change"
 
-result = agent.invoke(
-    {"messages": [HumanMessage(content=example_query)]}
-)
+# result = agent.invoke(
+#     {"messages": [HumanMessage(content=example_query)]}
+# )
 
-print(result["messages"][-1].content)
+# print(result["messages"][-1].content)
+if __name__ == "__main__":
+    example_query = "What are the causes of climate change?"
+
+    result = agent.invoke(
+        {"messages": [HumanMessage(content=example_query)]}
+    )
+
+    print(result["messages"][-1].content)

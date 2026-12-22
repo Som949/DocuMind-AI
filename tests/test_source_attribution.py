@@ -1,12 +1,18 @@
 from __future__ import annotations
 
 from io import BytesIO
+from itertools import chain
 from pathlib import Path
 import sys
+from threading import Lock
+from time import sleep
 
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
-from langchain.messages import AIMessage, HumanMessage
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.runnables import RunnableLambda
+from deepagents import create_deep_agent
 from pypdf import PdfReader
 from qdrant_client import QdrantClient
 
@@ -252,7 +258,7 @@ def test_existing_threaded_graph_still_keeps_conversation_context():
         def __init__(self):
             self.received_messages = []
 
-        def invoke(self, state):
+        def invoke(self, state, config=None):
             messages = state["messages"]
             self.received_messages.append(list(messages))
             return {"messages": [*messages, AIMessage(content="grounded answer")]}
@@ -265,3 +271,184 @@ def test_existing_threaded_graph_still_keeps_conversation_context():
 
     assert len(mock_agent.received_messages[1]) == 3
     assert mock_agent.received_messages[1][0].content == "First question"
+
+
+def test_previous_turn_references_are_not_used_to_validate_current_answer():
+    from grounding import AnswerValidation
+
+    class Validator:
+        def with_structured_output(self, schema):
+            return self
+
+        def invoke(self, messages):
+            return AnswerValidation(
+                grounded=True,
+                citations_relevant=True,
+                complete=True,
+                contradictions_handled=True,
+                corrected_answer="Current answer [old.pdf, p. 1]",
+            )
+
+    class MockAgent:
+        def invoke(self, state, config=None):
+            messages = list(state["messages"])
+            if len(messages) == 1:
+                return {
+                    "messages": [
+                        *messages,
+                        ToolMessage(
+                            content='Reference JSON: {"source":"old.pdf","page":1}',
+                            tool_call_id="search-old",
+                            name="search_documentation",
+                        ),
+                        AIMessage(content="Old answer [old.pdf, p. 1]"),
+                    ]
+                }
+            return {"messages": [*messages, AIMessage(content="Current answer [old.pdf, p. 1]")]}
+
+    graph = main.create_agent_graph(MockAgent(), validation_model=Validator())
+    config = {"configurable": {"thread_id": "current-turn-references"}}
+    graph.invoke({"messages": [HumanMessage(content="First", id="turn-1")]}, config=config)
+    result = graph.invoke(
+        {"messages": [HumanMessage(content="Second", id="turn-2")]}, config=config
+    )
+    assistant = [message for message in result["messages"] if isinstance(message, AIMessage)][-1]
+    assert "old.pdf" not in assistant.content
+    assert "won't guess" in assistant.content
+
+
+def test_deepagents_task_calls_run_in_parallel_with_a_three_call_limit():
+    lock = Lock()
+    activity = {"running": 0, "max_running": 0, "completed": []}
+
+    def analyze(state):
+        with lock:
+            activity["running"] += 1
+            activity["max_running"] = max(
+                activity["max_running"], activity["running"]
+            )
+        sleep(0.03)
+        with lock:
+            activity["running"] -= 1
+            activity["completed"].append(state["messages"][0].content)
+        return {"messages": [*state["messages"], AIMessage(content="source evidence")]}
+
+    task_calls = [
+        {
+            "name": "task",
+            "args": {
+                "description": f"Question: climate? Analyze /retrieved/chunk_{index}.md",
+                "subagent_type": "chunk-analyst",
+            },
+            "id": f"task-{index}",
+            "type": "tool_call",
+        }
+        for index in range(4)
+    ]
+
+    class ToolCallingFakeModel(GenericFakeChatModel):
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+    fake_model = ToolCallingFakeModel(
+        messages=iter(
+            chain(
+                [AIMessage(content="", tool_calls=task_calls)],
+                [
+                    AIMessage(content="Synthesized answer with source evidence.")
+                    for _ in range(8)
+                ],
+            )
+        )
+    )
+    deep_agent = create_deep_agent(
+        model=fake_model,
+        tools=[],
+        subagents=[
+            {
+                "name": "chunk-analyst",
+                "description": "Analyze one retrieved chunk.",
+                "runnable": RunnableLambda(analyze),
+            }
+        ],
+        system_prompt="Use the chunk-analyst task tool.",
+    )
+
+    result = deep_agent.invoke(
+        {"messages": [HumanMessage(content="What evidence is in the chunks?")]},
+        config={"max_concurrency": main.MAX_ANALYST_CONCURRENCY},
+    )
+
+    task_results = [message for message in result["messages"] if getattr(message, "name", None) == "task"]
+    assert len(task_results) == 4
+    assert len(activity["completed"]) == 4
+    assert activity["max_running"] == main.MAX_ANALYST_CONCURRENCY
+    assert result["messages"][-1].content.startswith("Synthesized answer")
+
+
+def test_single_and_empty_task_batches_only_run_requested_analysts():
+    def run_with_task_count(task_count: int) -> int:
+        completed = []
+
+        def analyze(state):
+            completed.append(state["messages"][0].content)
+            return {"messages": [*state["messages"], AIMessage(content="evidence")]}
+
+        class ToolCallingFakeModel(GenericFakeChatModel):
+            def bind_tools(self, tools, **kwargs):
+                return self
+
+        tool_calls = [
+            {
+                "name": "task",
+                "args": {
+                    "description": f"Analyze /retrieved/chunk_{index}.md",
+                    "subagent_type": "chunk-analyst",
+                },
+                "id": f"single-task-{index}",
+                "type": "tool_call",
+            }
+            for index in range(task_count)
+        ]
+        model_messages = []
+        if tool_calls:
+            model_messages.append(AIMessage(content="", tool_calls=tool_calls))
+        model_messages = chain(
+            model_messages,
+            [AIMessage(content="Finished.") for _ in range(8)],
+        )
+        deep_agent = create_deep_agent(
+            model=ToolCallingFakeModel(messages=iter(model_messages)),
+            tools=[],
+            subagents=[
+                {
+                    "name": "chunk-analyst",
+                    "description": "Analyze one retrieved chunk.",
+                    "runnable": RunnableLambda(analyze),
+                }
+            ],
+            system_prompt="Use task calls only when relevant chunks were selected.",
+        )
+        deep_agent.invoke(
+            {"messages": [HumanMessage(content="Question")]},
+            config={"max_concurrency": main.MAX_ANALYST_CONCURRENCY},
+        )
+        return len(completed)
+
+    assert run_with_task_count(1) == 1
+    assert run_with_task_count(0) == 0
+
+
+def test_agent_instructions_cover_single_empty_parallel_and_citation_behavior():
+    formatted = main.RAG_WORKFLOW_INSTRUCTIONS.format(
+        max_concurrent_analysts=main.MAX_ANALYST_CONCURRENCY
+    )
+    assert "If no relevant chunks remain, do not delegate." in formatted
+    assert "If one chunk is relevant, launch one" in formatted
+    assert "same assistant tool-call message" in formatted
+    assert "exact original filename" in main.CHUNK_ANALYST_INSTRUCTIONS
+    assert "chunk ID" in main.CHUNK_ANALYST_INSTRUCTIONS
+    assert "supports, partially supports, or does not support" in main.CHUNK_ANALYST_INSTRUCTIONS
+    assert "combine complementary evidence" in formatted
+    assert "explain conflicting evidence" in formatted
+    assert "filename, p. N" in formatted

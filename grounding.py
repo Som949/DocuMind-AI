@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import time
 import unicodedata
 from typing import Any
 
@@ -150,11 +151,13 @@ Analyst evidence:
 
 Draft answer:
 {answer}"""
+    validator_started = time.perf_counter()
     try:
         review = validation_model.with_structured_output(AnswerValidation).invoke(
             [SystemMessage(content=system_prompt), HumanMessage(content=user_content)]
         )
     except Exception as exc:
+        validator_duration_ms = (time.perf_counter() - validator_started) * 1000
         logger.error(
             "Structured grounding validation failed with %s; failing closed.",
             type(exc).__name__,
@@ -162,11 +165,13 @@ Draft answer:
         _grounding_diagnostic(
             "validator_exception",
             exception_type=type(exc).__name__,
+            duration_ms=round(validator_duration_ms, 2),
             analyst_evidence_chars=len(evidence),
             reference_count=len(references),
             returned="safe_fallback",
         )
         return _safe_answer(answer)
+    validator_duration_ms = (time.perf_counter() - validator_started) * 1000
 
     corrected_answer = review.corrected_answer.strip()
     checks_passed = (
@@ -188,6 +193,7 @@ Draft answer:
         "validator_result",
         called=True,
         returned_successfully=True,
+        duration_ms=round(validator_duration_ms, 2),
         grounded=review.grounded,
         citations_relevant=review.citations_relevant,
         complete=review.complete,

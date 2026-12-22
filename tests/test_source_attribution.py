@@ -13,11 +13,11 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.runnables import RunnableLambda
 from deepagents import create_deep_agent
-from grounding import AnswerValidation
 from pypdf import PdfReader
 from qdrant_client import QdrantClient
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
+from grounding import AnswerValidation
 import main
 
 
@@ -274,7 +274,7 @@ def test_existing_threaded_graph_still_keeps_conversation_context():
     assert mock_agent.received_messages[1][0].content == "First question"
 
 
-def test_graph_passes_unnamed_deepagents_task_result_as_analyst_evidence():
+def test_graph_passes_unnamed_deepagents_task_result_as_analyst_evidence(capsys):
     answer = "Deadlock is a state where processes wait indefinitely. [Deadlock.pdf, p. 2]"
 
     class MockValidator:
@@ -335,6 +335,11 @@ def test_graph_passes_unnamed_deepagents_task_result_as_analyst_evidence():
     assert "Deadlock is when processes wait forever." in validator.messages[-1].content
     assert "Deadlock.pdf" in validator.messages[-1].content
     assert "old.pdf" not in validator.messages[-1].content
+    output = capsys.readouterr().out
+    assert '"event": "deep_agent_complete"' in output
+    assert '"event": "answer_generation_complete"' in output
+    assert '"event": "validator_result"' in output
+    assert '"duration_ms":' in output
 
 
 def test_chat_message_normalizer_supports_langchain_and_dictionary_messages():
@@ -513,9 +518,13 @@ def test_deepagents_task_calls_run_in_parallel_with_a_three_call_limit():
         system_prompt="Use the chunk-analyst task tool.",
     )
 
+    analyst_timing = main._AnalystTaskTimingCallback()
     result = deep_agent.invoke(
         {"messages": [HumanMessage(content="What evidence is in the chunks?")]},
-        config={"max_concurrency": main.MAX_ANALYST_CONCURRENCY},
+        config={
+            "max_concurrency": main.MAX_ANALYST_CONCURRENCY,
+            "callbacks": [analyst_timing],
+        },
     )
 
     task_results = [message for message in result["messages"] if getattr(message, "name", None) == "task"]
@@ -523,6 +532,8 @@ def test_deepagents_task_calls_run_in_parallel_with_a_three_call_limit():
     assert len(activity["completed"]) == 4
     assert activity["max_running"] == main.MAX_ANALYST_CONCURRENCY
     assert result["messages"][-1].content.startswith("Synthesized answer")
+    assert analyst_timing.summary()["measured_task_count"] == 4
+    assert analyst_timing.summary()["task_duration_sum_ms"] > 0
 
 
 def test_single_and_empty_task_batches_only_run_requested_analysts():

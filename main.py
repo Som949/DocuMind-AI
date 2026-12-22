@@ -19,6 +19,7 @@ import streamlit as st
 from deepagents import create_deep_agent
 from deepagents.backends import StateBackend
 from langchain.chat_models import init_chat_model
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain.messages import HumanMessage
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain.tools import tool
@@ -59,6 +60,42 @@ def grounding_diagnostic(event: str, **fields) -> None:
             + json.dumps({"event": event, **fields}, sort_keys=True, default=str),
             flush=True,
         )
+
+
+class _AnalystTaskTimingCallback(BaseCallbackHandler):
+    """Measure task-tool wall time without recording tool inputs or outputs."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._started: dict[str, float] = {}
+        self._completed: list[tuple[float, float]] = []
+
+    def on_tool_start(self, serialized, input_str, *, run_id, **kwargs) -> None:
+        if serialized.get("name") == "task":
+            with self._lock:
+                self._started[str(run_id)] = time.perf_counter()
+
+    def on_tool_end(self, output, *, run_id, **kwargs) -> None:
+        self._finish(run_id)
+
+    def on_tool_error(self, error, *, run_id, **kwargs) -> None:
+        self._finish(run_id)
+
+    def _finish(self, run_id) -> None:
+        with self._lock:
+            started = self._started.pop(str(run_id), None)
+            if started is not None:
+                self._completed.append((started, time.perf_counter()))
+
+    def summary(self) -> dict[str, float | int | None]:
+        with self._lock:
+            intervals = list(self._completed)
+        return {
+            "measured_task_count": len(intervals),
+            "task_duration_sum_ms": round(sum(end - start for start, end in intervals) * 1000, 2),
+            "task_wall_span_ms": round((max(end for _, end in intervals) - min(start for start, _ in intervals)) * 1000, 2)
+            if intervals else None,
+        }
 
 EMBEDDING_BATCH_SIZE = 20
 EMBEDDING_REQUEST_INTERVAL_SECONDS = 5.0
@@ -718,9 +755,12 @@ def build_agent(
         Returns:
             File paths where retrieved chunks were saved under /retrieved/.
         """
+        retrieval_started = time.perf_counter()
         retrieved_docs = retrieve_documents(vector_store, query, retrieval_config)
+        retrieval_duration_ms = (time.perf_counter() - retrieval_started) * 1000
         grounding_diagnostic(
-            "retrieval",
+            "retrieval_complete",
+            duration_ms=round(retrieval_duration_ms, 2),
             retained_chunk_files=len(retrieved_docs),
             sources_pages=sorted({
                 (str(doc.metadata.get("source", "unknown")), doc.metadata.get("page"))
@@ -819,6 +859,7 @@ def create_agent_graph(deep_agent, validation_model=None):
             return {"messages": []}
 
         answer_id = f"answer-{messages[-1].id or uuid.uuid4()}"
+        turn_started = time.perf_counter()
         try:
             input_count = len(messages)
             grounding_diagnostic(
@@ -826,10 +867,16 @@ def create_agent_graph(deep_agent, validation_model=None):
                 turn_id=messages[-1].id,
                 input_message_count=input_count,
             )
+            analyst_timing = _AnalystTaskTimingCallback()
+            deep_agent_started = time.perf_counter()
             result = deep_agent.invoke(
                 {"messages": messages},
-                config={"max_concurrency": MAX_ANALYST_CONCURRENCY},
+                config={
+                    "max_concurrency": MAX_ANALYST_CONCURRENCY,
+                    "callbacks": [analyst_timing],
+                },
             )
+            deep_agent_duration_ms = (time.perf_counter() - deep_agent_started) * 1000
             result_messages = result.get("messages", [])
             new_messages = result_messages[input_count:]
             calls = [
@@ -854,6 +901,11 @@ def create_agent_graph(deep_agent, validation_model=None):
                 tool_calls=calls,
                 tool_results=tool_results,
                 search_documentation_called=any(call["name"] == "search_documentation" for call in calls),
+            )
+            grounding_diagnostic(
+                "deep_agent_complete",
+                duration_ms=round(deep_agent_duration_ms, 2),
+                **analyst_timing.summary(),
             )
             current_turn_tool_ids = {
                 call.get("id"): call.get("name")
@@ -909,6 +961,9 @@ def create_agent_graph(deep_agent, validation_model=None):
                 current_turn_reference_count=len(references_from_messages(new_messages)),
                 task_call_count=len(task_call_ids),
                 matching_task_result_count=len(task_results),
+                main_agent_ai_message_count=sum(
+                    isinstance(message, AIMessage) for message in new_messages
+                ),
                 analyst_evidence_chars=sum(
                     len(message.content) if isinstance(message.content, str) else 0
                     for message in task_results
@@ -980,6 +1035,11 @@ def create_agent_graph(deep_agent, validation_model=None):
                     )
                 ]
             }
+        finally:
+            grounding_diagnostic(
+                "answer_generation_complete",
+                duration_ms=round((time.perf_counter() - turn_started) * 1000, 2),
+            )
 
     workflow = StateGraph(MessagesState)
     workflow.add_node("agent", agent_node)

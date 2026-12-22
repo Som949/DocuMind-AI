@@ -23,7 +23,7 @@ The application combines semantic retrieval, multi-agent orchestration, conversa
 
 ### Demo
 
-![DocuMind AI Demo](screenshots/demo.png)
+![DocuMind AI Demo](screenshots/photo.png)
 
 *Upload documents, ask questions, and receive AI-generated answers grounded in your document collection.*
 

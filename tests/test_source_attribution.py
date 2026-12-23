@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from io import BytesIO
-from itertools import chain
+from itertools import chain, repeat
 from pathlib import Path
 import sys
 from threading import Lock
@@ -498,10 +498,7 @@ def test_deepagents_task_calls_run_in_parallel_with_a_three_call_limit():
         messages=iter(
             chain(
                 [AIMessage(content="", tool_calls=task_calls)],
-                [
-                    AIMessage(content="Synthesized answer with source evidence.")
-                    for _ in range(8)
-                ],
+                repeat(AIMessage(content="Synthesized answer with source evidence.")),
             )
         )
     )
@@ -565,7 +562,7 @@ def test_single_and_empty_task_batches_only_run_requested_analysts():
             model_messages.append(AIMessage(content="", tool_calls=tool_calls))
         model_messages = chain(
             model_messages,
-            [AIMessage(content="Finished.") for _ in range(8)],
+            repeat(AIMessage(content="Finished.")),
         )
         deep_agent = create_deep_agent(
             model=ToolCallingFakeModel(messages=iter(model_messages)),

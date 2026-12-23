@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import random
 import re
+import requests
 import threading
 import time
 import uuid
@@ -1181,11 +1182,30 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
-    initialize_conversations()
+    api_url = os.getenv("DOCUMIND_API_URL", "http://127.0.0.1:8000").rstrip("/")
+
+    def api_request(method, path, **kwargs):
+        response = requests.request(method, f"{api_url}{path}", timeout=kwargs.pop("timeout", 120), **kwargs)
+        response.raise_for_status()
+        return response.json()
+
+    try:
+        st.session_state.conversations = api_request("GET", "/chats")
+        if not st.session_state.conversations:
+            st.session_state.conversations = [api_request("POST", "/chats/new")]
+        known_ids = {chat["thread_id"] for chat in st.session_state.conversations}
+        if st.session_state.get("active_thread_id") not in known_ids:
+            st.session_state.active_thread_id = st.session_state.conversations[0]["thread_id"]
+        st.session_state.backend_available = True
+    except requests.RequestException as exc:
+        st.session_state.backend_available = False
+        st.error(f"FastAPI backend is unavailable. Start it with `uv run uvicorn api:app --reload`. ({exc})")
+        return
 
     with st.sidebar:
         if st.button("＋ New Chat", use_container_width=True, key="new_chat"):
-            conversation = new_conversation()
+            conversation = api_request("POST", "/chats/new")
+            st.session_state.conversations = api_request("GET", "/chats")
             st.session_state.conversations.insert(0, conversation)
             st.session_state.active_thread_id = conversation["thread_id"]
             st.rerun()
@@ -1205,55 +1225,23 @@ def main() -> None:
 
         if process_clicked:
             try:
-                current_file_set = file_set_id(uploaded_files)
-                if st.session_state.get("embedding_cache_file_set_id") != current_file_set:
-                    st.session_state.embedding_cache_file_set_id = current_file_set
-                    st.session_state.embedding_cache = {}
-                embedding_cache = st.session_state.embedding_cache
-                indexing_progress = st.progress(0, text="Preparing document chunks...")
-
-                def update_indexing_progress(completed, total, status):
-                    fraction = completed / total if total else 1.0
-                    indexing_progress.progress(min(fraction, 1.0), text=status)
-
                 with st.spinner("Reading, splitting, and indexing documents..."):
-                    documents = [
-                        document
-                        for uploaded_file in uploaded_files
-                        for document in uploaded_file_to_documents(uploaded_file)
-                    ]
-                    agent, chunk_count = build_agent(
-                        documents,
-                        progress_callback=update_indexing_progress,
-                        embedding_cache=embedding_cache,
-                        dataset_id=current_file_set,
-                    )
-                st.session_state.agent = agent
-                st.session_state.file_set_id = current_file_set
-                conversation = new_conversation()
-                st.session_state.conversations = [conversation]
+                    processed = api_request("POST", "/documents/process", files=[
+                        ("files", (upload.name, upload.getvalue(), "application/octet-stream"))
+                        for upload in uploaded_files
+                    ], timeout=600)
+                st.session_state.conversations = api_request("GET", "/chats")
+                conversation = st.session_state.conversations[0]
                 st.session_state.active_thread_id = conversation["thread_id"]
-                indexing_progress.progress(1.0, text="Document indexing complete.")
-                st.success(f"Indexed {len(documents)} files into {chunk_count} chunks.")
+                st.success(f"Indexed {processed['file_count']} files into {processed['chunk_count']} chunks.")
             except Exception as exc:
                 st.error(f"Could not process the documents: {exc}")
 
-        if uploaded_files and "file_set_id" in st.session_state:
-            if file_set_id(uploaded_files) != st.session_state.file_set_id:
-                st.warning("The selected files changed. Process them before asking questions.")
-
         if st.button("Clear conversation", use_container_width=True):
             active_thread_id = st.session_state.active_thread_id
-            graph = st.session_state.get("agent")
-            if graph is not None and hasattr(graph.checkpointer, "delete_thread"):
-                graph.checkpointer.delete_thread(active_thread_id)
-            st.session_state.conversations = [
-                conversation
-                for conversation in st.session_state.conversations
-                if conversation["thread_id"] != active_thread_id
-            ]
-            conversation = new_conversation()
-            st.session_state.conversations.insert(0, conversation)
+            api_request("DELETE", f"/chats/{active_thread_id}")
+            conversation = api_request("POST", "/chats/new")
+            st.session_state.conversations = api_request("GET", "/chats")
             st.session_state.active_thread_id = conversation["thread_id"]
             st.rerun()
 
@@ -1280,28 +1268,13 @@ def main() -> None:
                     st.rerun()
             with delete_column:
                 if st.button("×", key=f"delete_chat_{thread_id}", help=f"Delete {title}"):
-                    graph = st.session_state.get("agent")
-                    checkpointer = getattr(graph, "checkpointer", None)
                     try:
-                        if checkpointer is not None:
-                            delete_thread = getattr(checkpointer, "delete_thread", None)
-                            if delete_thread is None:
-                                st.warning(
-                                    "This checkpointer does not support deleting saved checkpoints. "
-                                    "The chat will be removed from this sidebar, but its checkpoint "
-                                    "may remain in memory until the app restarts."
-                                )
-                            else:
-                                delete_thread(thread_id)
+                        api_request("DELETE", f"/chats/{thread_id}")
                     except Exception as exc:
-                        st.error(f"Could not delete this conversation checkpoint: {exc}")
+                        st.error(f"Could not delete this conversation: {exc}")
                         st.stop()
 
-                    st.session_state.conversations = [
-                        item
-                        for item in st.session_state.conversations
-                        if item["thread_id"] != thread_id
-                    ]
+                    st.session_state.conversations = api_request("GET", "/chats")
                     if st.session_state.active_thread_id == thread_id:
                         remaining = st.session_state.conversations
                         if remaining:
@@ -1310,52 +1283,26 @@ def main() -> None:
                                 key=lambda item: item.get("updated_at", item["created_at"]),
                             )
                         else:
-                            next_conversation = new_conversation()
-                            st.session_state.conversations.insert(0, next_conversation)
+                            next_conversation = api_request("POST", "/chats/new")
+                            st.session_state.conversations = api_request("GET", "/chats")
                         st.session_state.active_thread_id = next_conversation["thread_id"]
                     st.rerun()
 
     active_thread_id = st.session_state.active_thread_id
-    active_messages = (
-        thread_messages(st.session_state.agent, active_thread_id)
-        if "agent" in st.session_state
-        else []
-    )
+    try:
+        active_messages = api_request("GET", f"/chats/{active_thread_id}")["messages"]
+    except requests.RequestException:
+        active_messages = []
     for message in active_messages:
-        normalized = normalize_chat_message(message)
-        if normalized is None:
-            continue
-        role, content = normalized
+        role, content = message["role"], message["content"]
         with st.chat_message(role):
             st.markdown(content)
 
     question = st.chat_input(
         "Ask a question about your documents",
-        disabled="agent" not in st.session_state,
+        disabled=not st.session_state.backend_available,
     )
     if question:
-        conversation = next(
-            item
-            for item in st.session_state.conversations
-            if item["thread_id"] == active_thread_id
-        )
-        pending_turn = st.session_state.get("pending_turn")
-        if (
-            pending_turn
-            and pending_turn["thread_id"] == active_thread_id
-            and pending_turn["question"] == question
-        ):
-            user_message_id = pending_turn["message_id"]
-        else:
-            user_message_id = str(uuid.uuid4())
-            st.session_state.pending_turn = {
-                "thread_id": active_thread_id,
-                "question": question,
-                "message_id": user_message_id,
-            }
-        if not active_messages:
-            conversation["title"] = conversation_title(question)
-        conversation["updated_at"] = datetime.now(timezone.utc).isoformat()
         with st.chat_message("user"):
             st.markdown(question)
 
@@ -1363,31 +1310,13 @@ def main() -> None:
             with st.spinner("Searching and analyzing your documents..."):
                 result = None
                 try:
-                    result = st.session_state.agent.invoke(
-                        {
-                            "messages": [
-                                HumanMessage(
-                                    content=question,
-                                    id=user_message_id,
-                                )
-                            ]
-                        },
-                        config={
-                            "configurable": {
-                                "thread_id": active_thread_id
-                            }
-                        },
-                    )
-                    answer = final_text(result)
-                    if result.get("messages") and isinstance(
-                        result["messages"][-1], AIMessage
-                    ):
-                        st.session_state.pop("pending_turn", None)
+                    answer = api_request("POST", "/chat", json={"question": question, "thread_id": active_thread_id}, timeout=300)["answer"]
+                    st.session_state.conversations = api_request("GET", "/chats")
                 except Exception as exc:
                     answer = f"I couldn't answer that question: {exc}"
             st.markdown(answer)
 
-    if "agent" not in st.session_state:
+    if not active_messages:
         st.info("Upload and process at least one document to begin.")
 
 

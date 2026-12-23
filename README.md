@@ -1,11 +1,12 @@
 # DocuMind AI — Agentic Document Intelligence System
 
-> An Agentic RAG application that transforms document collections into an intelligent knowledge assistant using LangChain, LangGraph, Deep Agents, Google Gemini, and Qdrant.
+> An Agentic RAG application that transforms document collections into an intelligent knowledge assistant using LangChain, LangGraph, Deep Agents, FastAPI, Google Gemini, and Qdrant.
 
 ![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![LangChain](https://img.shields.io/badge/LangChain-RAG-1C3C3C)
 ![LangGraph](https://img.shields.io/badge/LangGraph-Orchestration-1C3C3C)
 ![DeepAgents](https://img.shields.io/badge/DeepAgents-Multi--Agent-blueviolet)
+![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)
 ![Qdrant](https://img.shields.io/badge/Qdrant-Vector%20Database-red)
 ![Streamlit](https://img.shields.io/badge/Streamlit-UI-FF4B4B?logo=streamlit&logoColor=white)
 ![Google Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?logo=google&logoColor=white)
@@ -19,7 +20,7 @@
 
 Unlike a basic document Q&A chatbot, DocuMind AI uses an agent-based workflow to retrieve relevant document passages, delegate detailed analysis to specialized subagents, and synthesize grounded answers with source attribution.
 
-The application combines semantic retrieval, multi-agent orchestration, conversation management, and answer validation to provide a more reliable document intelligence experience.
+The application combines semantic retrieval, multi-agent orchestration, conversation management, persistent vector storage, and answer validation to provide a more reliable document intelligence experience.
 
 ### Demo
 
@@ -44,84 +45,97 @@ The application combines semantic retrieval, multi-agent orchestration, conversa
 - **Grounded Answers:** Generate responses based on retrieved document evidence.
 - **Source Attribution:** Preserve document filenames, page numbers, and chunk references for citations.
 - **Answer Validation:** Review generated answers for grounding, citation relevance, completeness, and contradictions.
-- **Conversation Management:** Create, switch, clear, and delete chats within the application session.
+- **FastAPI Backend:** Expose document processing, chat, and conversation management through REST API endpoints.
+- **Conversation Management:** Create, switch, clear, and delete chats through the application.
 
 ---
 
 ## Architecture
 
-DocuMind AI follows an agentic document retrieval and analysis workflow.
+DocuMind AI uses a separate frontend and backend architecture. Streamlit handles the user interface, while FastAPI exposes the backend functionality and connects requests to the LangGraph and Deep Agents workflow.
 
 ### Architecture Flow
 
 ```text
-             PDF / TXT / Markdown Files
-                       |
-                       v
-                Document Loading
-                       |
-                       v
-                 Text Extraction
-                       |
-                       v
-              Recursive Text Splitting
-                       |
-                       v
-                Gemini Embeddings
-                       |
-                       v
-              Persistent Qdrant Store
-                       |
-                       v
-                  User Question
-                       |
-                       v
-                LangGraph Workflow
-                       |
-                       v
-                 Main AI Agent
-                       |
-                       v
-              search_documentation
-                       |
-                       v
-               Semantic Retrieval
-                       |
-                       v
-              Retrieved Document Chunks
-                       |
-                       v
-               Deep Agents Backend
-                       |
-                       v
-             Chunk-Analyst Subagents
-                 (Parallel Analysis)
-                       |
-                       v
-                Evidence Synthesis
-                       |
-                       v
-               Answer Validation
-                       |
-                       v
-                 Grounded Answer
-                       |
-                       v
-                  Streamlit UI
+                 USER
+                  |
+                  v
+          STREAMLIT FRONTEND
+             (main.py)
+                  |
+                  | HTTP Requests
+                  v
+           FASTAPI BACKEND
+              (api.py)
+                  |
+                  v
+          LANGGRAPH WORKFLOW
+                  |
+                  v
+             MAIN AI AGENT
+                  |
+          +-------+--------+
+          |                |
+          v                v
+   DOCUMENT RETRIEVAL   SUBAGENT
+      (Qdrant)          DELEGATION
+          |                |
+          v                v
+   Retrieved Chunks   Chunk Analysts
+          |           (Parallel Analysis)
+          |                |
+          +-------+--------+
+                  |
+                  v
+           EVIDENCE SYNTHESIS
+                  |
+                  v
+           ANSWER VALIDATION
+                  |
+                  v
+           GROUNDED ANSWER
+                  |
+                  v
+          STREAMLIT FRONTEND
+```
+
+### Document Ingestion Flow
+
+```text
+       PDF / TXT / Markdown
+                 |
+                 v
+          FastAPI Upload
+                 |
+                 v
+          Document Loading
+                 |
+                 v
+           Text Extraction
+                 |
+                 v
+        Recursive Text Splitting
+                 |
+                 v
+          Gemini Embeddings
+                 |
+                 v
+        Persistent Qdrant Store
 ```
 
 ### How It Works
 
-1. **Document Ingestion:** Users upload PDF, TXT, or Markdown files through the Streamlit interface.
-2. **Text Extraction:** The application extracts text while preserving page-level metadata where available.
-3. **Text Chunking:** `RecursiveCharacterTextSplitter` divides documents into smaller chunks with overlapping context.
-4. **Embedding Generation:** Google Gemini converts document chunks into vector representations.
-5. **Persistent Indexing:** Document vectors and metadata are stored in dataset-specific Qdrant collections.
-6. **Semantic Retrieval:** The main agent invokes the `search_documentation` tool to find relevant document chunks.
-7. **Subagent Delegation:** The coordinating agent delegates relevant chunk-analysis tasks to specialized subagents.
-8. **Evidence Synthesis:** The main agent combines the analysis results and prepares a response with source references.
-9. **Answer Validation:** A validation step reviews grounding and citations and can return a corrected answer when necessary.
-10. **Response:** The final grounded response is displayed in the Streamlit chat interface.
+1. **Document Upload:** Users upload PDF, TXT, or Markdown files through the Streamlit interface.
+2. **API Request:** Streamlit sends the uploaded documents to the FastAPI backend.
+3. **Text Extraction:** The application extracts text while preserving page-level metadata where available.
+4. **Text Chunking:** `RecursiveCharacterTextSplitter` divides documents into smaller chunks with overlapping context.
+5. **Embedding Generation:** Google Gemini converts document chunks into vector representations.
+6. **Persistent Indexing:** Document vectors and metadata are stored in dataset-specific Qdrant collections.
+7. **Semantic Retrieval:** The main agent invokes the `search_documentation` tool to find relevant document chunks.
+8. **Subagent Delegation:** The coordinating agent delegates relevant chunk-analysis tasks to specialized subagents.
+9. **Evidence Synthesis:** The main agent combines analysis results and prepares a response with source references.
+10. **Answer Validation:** A validation step reviews grounding and citations and can return a corrected answer when necessary.
+11. **Response:** FastAPI returns the final answer to Streamlit, where it is displayed in the chat interface.
 
 ---
 
@@ -131,6 +145,8 @@ DocuMind AI follows an agentic document retrieval and analysis workflow.
 |---|---|---|
 | Language | Python | Application development |
 | Frontend | Streamlit | Document upload and chat interface |
+| Backend API | FastAPI | REST API and backend request handling |
+| HTTP Client | Requests | Streamlit-to-FastAPI communication |
 | LLM Framework | LangChain | Models, prompts, document processing, and tools |
 | Workflow Orchestration | LangGraph | Stateful agent workflow and conversation checkpoints |
 | Agent Framework | Deep Agents | Agent orchestration and subagent delegation |
@@ -149,16 +165,18 @@ DocuMind AI follows an agentic document retrieval and analysis workflow.
 ```text
 DocuMind-AI/
 |
-+-- main.py                  # Streamlit application and LangGraph workflow
++-- main.py                  # Streamlit frontend and LangGraph workflow
++-- api.py                   # FastAPI backend and REST endpoints
 +-- agent.py                 # Standalone fixed-corpus agent example
 +-- filereader.py            # Document loading and text extraction
 +-- indexing.py              # Sample corpus chunking and indexing
 +-- retrieval.py             # Retrieval configuration and filtering
 +-- tools.py                 # Retrieval tool and agent backend
 +-- prompts.py               # Coordinator and subagent instructions
-+-- grounding.py             # Answer and citation validation
++-- grounding.py              # Answer and citation validation
 |
 +-- tests/
+|   +-- test_api.py
 |   +-- test_grounding.py
 |   +-- test_retrieval.py
 |   +-- test_source_attribution.py
@@ -209,25 +227,71 @@ GOOGLE_API_KEY=your_google_api_key_here
 
 Make sure your API key is not committed to GitHub.
 
-### 4. Run the Application
+### 4. Start the FastAPI Backend
+
+Open the first terminal:
+
+```bash
+uv run uvicorn api:app --reload
+```
+
+The backend will be available at:
+
+```text
+http://127.0.0.1:8000
+```
+
+You can check the backend health endpoint at:
+
+```text
+http://127.0.0.1:8000/health
+```
+
+### 5. Start the Streamlit Frontend
+
+Open a second terminal:
 
 ```bash
 uv run streamlit run main.py
 ```
 
-Open the local URL displayed in your terminal:
+Open the local URL displayed in your terminal, usually:
 
 ```text
 http://localhost:8501
 ```
 
-### 5. Use DocuMind AI
+**Note:** Both the FastAPI backend and Streamlit frontend must be running to use the application.
+
+### 6. Use DocuMind AI
 
 1. Upload one or more PDF, TXT, or Markdown documents.
-2. Process the uploaded documents.
+2. Click **Process documents** to extract, chunk, embed, and index the documents.
 3. Ask questions about their contents.
 4. The agent retrieves relevant passages and delegates detailed analysis.
 5. Review the generated answer and its source references.
+
+---
+
+## FastAPI Endpoints
+
+The FastAPI backend exposes the following endpoints:
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | Check backend health |
+| POST | `/documents/process` | Upload and process documents |
+| POST | `/chats/new` | Create a new conversation |
+| GET | `/chats` | List conversations |
+| GET | `/chats/{thread_id}` | Retrieve conversation history |
+| DELETE | `/chats/{thread_id}` | Delete a conversation |
+| POST | `/chat` | Send a question and receive an answer |
+
+Interactive API documentation is available through FastAPI's Swagger UI:
+
+```text
+http://127.0.0.1:8000/docs
+```
 
 ---
 
@@ -283,47 +347,35 @@ The relevance threshold is disabled by default because an appropriate cutoff dep
 
 LangGraph manages conversation state through thread-based checkpoints.
 
-Users can create and switch between conversations, clear their current conversation, and delete chats.
+Users can create and switch between conversations, clear their current conversation, and delete chats through the Streamlit interface and FastAPI backend.
 
-**Current limitation:** Conversation checkpoints and chat metadata are maintained in memory. They do not persist across application restarts. Qdrant document indexes, however, are persistent.
+**Current limitation:** Conversation checkpoints and chat metadata are maintained in memory within the running backend process. They do not persist across backend restarts. Qdrant document indexes, however, are persistent.
 
 ---
 
 ## Testing
 
-The project includes automated tests for retrieval, citation validation, source attribution, and agent orchestration.
+The project includes automated tests for:
 
-Run the test suite:
+- FastAPI endpoints and chat lifecycle.
+- Retrieval behavior and filtering.
+- Citation and answer validation.
+- Source attribution.
+- Agent orchestration and conversation handling.
+
+Run the complete test suite:
 
 ```bash
 uv run pytest -q
 ```
 
-Latest verification:
+### Latest Verification
 
-- 30 tests passed.
+- **38 tests passed.**
+- API tests: 2 passed.
 - Python compilation checks passed.
 - Git whitespace checks passed.
-- Tests used mocks and local Qdrant; no live Gemini API calls were required.
-
----
-
-## Current Limitations
-
-- Conversation history is not persisted across application restarts.
-- The optional retrieval score threshold requires corpus-specific configuration.
-- Semantic verification of a corrected answer is not independently repeated through a second validation call.
-- The standalone `agent.py` example uses a separate legacy in-memory indexing workflow.
-
----
-
-## Future Improvements
-
-- FastAPI backend integration.
-- Persistent conversation history.
-- Improved retrieval strategies and evaluation.
-- Application deployment.
-- Additional document formats and advanced document-processing capabilities.
+- Tests used mocks and local components; no live Gemini API calls were required.
 
 ---
 

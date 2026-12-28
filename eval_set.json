@@ -1,0 +1,182 @@
+[
+  {
+    "question": "How much more carbon does the ocean hold compared to the atmosphere according to the review?",
+    "expected_answer": "The ocean holds about 50 times more carbon than the atmosphere.",
+    "source": "global_warming.pdf",
+    "page": 1
+  },
+  {
+    "question": "By how much has the average air temperature above Earth's surface risen over the past 100 years according to the abstract?",
+    "expected_answer": "Just below 1 degree Celsius, or 1.3 degrees Fahrenheit.",
+    "source": "global_warming.pdf",
+    "page": 1
+  },
+  {
+    "question": "How much more effective is a nitrous oxide molecule at trapping heat compared to a CO2 molecule?",
+    "expected_answer": "Nitrous oxide is 300 times more effective at trapping heat than CO2.",
+    "source": "global_warming.pdf",
+    "page": 2
+  },
+  {
+    "question": "What percentage of the Northern Hemisphere's exposed land is covered by permafrost?",
+    "expected_answer": "Permafrost covers 24% of the Northern Hemisphere's exposed land.",
+    "source": "global_warming.pdf",
+    "page": 4
+  },
+  {
+    "question": "What global temperature increase above current levels could trigger the thawing of permafrost in Siberia according to one group of scientists?",
+    "expected_answer": "A global temperature increase of 1.5°C (2.7°F) above current levels could trigger the thawing of permafrost in Siberia.",
+    "source": "global_warming.pdf",
+    "page": 4
+  },
+  {
+    "question": "What percentage of global greenhouse gas emissions does tropical deforestation account for?",
+    "expected_answer": "Tropical deforestation accounts for about 20% of global greenhouse gas emissions.",
+    "source": "global_warming.pdf",
+    "page": 5
+  },
+  {
+    "question": "What percentage of all methane emissions can coal mining account for?",
+    "expected_answer": "Coal mining can account for eight percent of all methane emissions.",
+    "source": "global_warming.pdf",
+    "page": 6
+  },
+  {
+    "question": "By roughly how much have human activities increased atmospheric CO2 concentrations since the Industrial Revolution?",
+    "expected_answer": "Human activities have increased atmospheric CO2 concentrations by about 25% since the Industrial Revolution.",
+    "source": "global_warming.pdf",
+    "page": 6
+  },
+  {
+    "question": "According to Table 1, what percentage range is the direct contribution of chlorofluorocarbons (CFCs) to the greenhouse effect?",
+    "expected_answer": "7–17%.",
+    "source": "global_warming.pdf",
+    "page": 7
+  },
+  {
+    "question": "In what year did scientists record the smallest amount of Arctic sea ice cover ever mentioned in the document?",
+    "expected_answer": "2012.",
+    "source": "global_warming.pdf",
+    "page": 8
+  },
+  {
+    "question": "By how much has ocean acidity increased since the early 1700s according to the EPA?",
+    "expected_answer": "Ocean acidity has increased by about 25 percent since the early 1700s.",
+    "source": "global_warming.pdf",
+    "page": 8
+  },
+  {
+    "question": "What fraction of animal species could face extinction from their current ranges by 2080 if global warming impacts are left unchecked?",
+    "expected_answer": "One-third of animal species from their current ranges by 2080.",
+    "source": "global_warming.pdf",
+    "page": 9
+  },
+  {
+    "question": "How much carbon do forests absorb annually according to the reforestation section?",
+    "expected_answer": "Forests absorb about three billion tons of carbon annually.",
+    "source": "global_warming.pdf",
+    "page": 11
+  },
+  {
+    "question": "In the iron seeding geoengineering technique, approximately how many days after absorbing CO2 do phytoplankton die and sink carbon to the ocean floor?",
+    "expected_answer": "After about 60 days.",
+    "source": "global_warming.pdf",
+    "page": 12
+  },
+  {
+    "question": "Up to what percentage of energy can be saved by replacing incandescent bulbs with compact fluorescent light (CFL) bulbs?",
+    "expected_answer": "Up to 60% of energy.",
+    "source": "global_warming.pdf",
+    "page": 12
+  },
+  {
+    "question": "How does the greenhouse effect raise temperatures beyond direct solar radiation alone, and why do gases like methane, nitrous oxide, and CFCs contribute less overall atmospheric heat than CO2 despite trapping more heat per molecule?",
+    "expected_answer": "Greenhouse gases absorb and re-radiate infrared energy from the Earth, transferring energy to the lower atmosphere and the ground and raising temperatures higher than direct solar radiation alone would cause. Although methane traps over 20 times more heat than CO2, nitrous oxide is 300 times more effective, and CFCs have a heat-trapping potential 1,000 times greater than CO2, their atmospheric concentrations are much lower than CO2's, so they contribute less overall heat.",
+    "source": "global_warming.pdf",
+    "page": 2
+  },
+  {
+    "question": "How does the text distinguish global warming from climate change (including internal versus external forcing mechanisms), and what main atmospheric causes of global warming beyond greenhouse gases are identified in the causes section?",
+    "expected_answer": "Global warming specifically refers to the recent increase in Earth's average temperature, while climate change covers broader shifts including wind patterns, rainfall, seasonal durations, and extreme weather events, driven by internal forcing (such as changes in atmospheric CO2 modulating the greenhouse effect) and external forcing (such as long-term variations in Earth's orbit around the sun). Beyond greenhouse gases, the causes section identifies ozone layer depletion caused partly by chlorine-containing gases dissociating under ultraviolet light and atmospheric aerosols (from sources such as agricultural dust, biomass burning, and industrial processes), which scatter or absorb radiation and alter cloud microphysical and chemical properties.",
+    "source": "global_warming.pdf",
+    "page": 3
+  },
+  {
+    "question": "What natural causes of global warming are described across section 2.1, and how do solar activity, natural forest fires, permafrost melting, and volcanic eruptions influence atmospheric warming or cooling?",
+    "expected_answer": "Section 2.1 describes four natural causes on that page: (1) Solar activity, where fluctuations in solar irradiance, flares, and sunspots influence temperatures and weaker solar activity weakens Earth's magnetic field, allowing more cosmic rays to form low clouds that reflect solar energy and cool global temperatures; (2) Natural deforestation from large-scale forest fires, which release accumulated carbon as CO2 along with soot and harmful gases; (3) Permafrost melting, where thawing soil at or below 0°C for two or more years releases trapped CO2 and methane while causing structural and plant-species impacts; and (4) Volcanic eruptions, which emit gases such as H2O, CO2, SO2, and H2S plus aerosols that alter clouds, cool the planet by dispersing solar radiation, or warm the atmosphere by absorbing solar radiation.",
+    "source": "global_warming.pdf",
+    "page": 4
+  },
+  {
+    "question": "What major agricultural and manmade sources of greenhouse gas emissions are described across animal methane emissions, fossil fuels, deforestation, and fertilizers, and what specific percentages or gases are noted for each?",
+    "expected_answer": "Domestic animals (cows, buffalo, pigs, goats, and camels) produce methane (CH4) through digestion and manure stored in lagoons or holding tanks, making agriculture the primary global source of methane pollution. Among manmade causes, burning fossil fuels accounts for over 90 percent of U.S. greenhouse gas emissions with CO2 as the most significant driver; manmade deforestation reduces plant CO2 absorption and releases carbon from decaying cleared plant matter, with tropical deforestation accounting for about 20% of global greenhouse gas emissions; and nitrogen fertilizer production releases CO2, methane, and nitrous oxide while soil application releases nitrogen oxide.",
+    "source": "global_warming.pdf",
+    "page": 5
+  },
+  {
+    "question": "Based on Section 3, what would Earth's surface temperature be like without greenhouse gases, which gas is the most abundant greenhouse gas, and how are nitrous oxide (N2O) and ozone (O3) formed or produced?",
+    "expected_answer": "Without greenhouse gases, Earth's surface would be about 33°C (roughly 59°F) cooler than its current average temperature of 14°C (57°F). Water vapor is the most abundant greenhouse gas and drives cloud formation and precipitation feedback mechanisms. Nitrous oxide (N2O) is produced by soil cultivation (especially industrial and organic fertilizers), fossil fuel combustion, nitric acid production, and biomass burning, while ozone (O3) is formed in the atmosphere by ultraviolet (UV) light and electrical discharges from dioxygen and reaches its highest concentration in the stratospheric ozone layer.",
+    "source": "global_warming.pdf",
+    "page": 6
+  },
+  {
+    "question": "How does methane's 100-year direct radiative effect compare with its indirect contribution via ozone and its percentage range in Table 1, and what other greenhouse gases and physical weather effects are noted on that same page?",
+    "expected_answer": "Over a 100-year timeframe, methane's direct radiative effect is about 20 times greater than the same mass of CO2, though its overall direct effect is lower because of smaller quantities and a shorter lifespan (4–9% direct contribution in Table 1); indirectly, methane forms ozone, which some studies suggest at least doubles its contribution to climate change. Table 1 and the text also cover water vapor and clouds (36–72%), CO2 (9–26%), CFCs (7–17%), N2O (4–8%), O3 (3–7%), plus arsenic hexafluoride, hydrofluorocarbons, perfluorocarbons, and trace nitrogen trifluoride, and note under physical impacts that extreme weather events (heat waves, droughts, blizzards, and rainstorms) are expected to become more frequent and intense.",
+    "source": "global_warming.pdf",
+    "page": 7
+  },
+  {
+    "question": "What physical impacts does global warming have on sea levels and oceans (causes, historical rise, IPCC projections, and acidification), and how does it biologically affect both plants and migratory animals?",
+    "expected_answer": "Sea-level rise is driven by seawater thermal expansion, melting glaciers and ice sheets, and human-induced groundwater storage changes; global sea levels have risen about 8 inches since 1870 (EPA) and were projected by the IPCC in 2013 to rise 26 cm to 82 cm during the 21st century, while ocean absorption of CO2 has increased seawater acidity by about 25% since the early 1700s, threatening coral reefs. Biologically, plants are shifting northward or to higher altitudes, face heat stress at photosynthetic limits, and show improved water-use efficiency alongside decreased photosynthetic ability, growth, and nutrition under higher CO2; animals face drought mortality (such as cattle in northern Kenya) and phenological shifts in reproduction, mating, migration, and feeding, with migratory birds and insects arriving days or weeks earlier.",
+    "source": "global_warming.pdf",
+    "page": 8
+  },
+  {
+    "question": "What social impacts of global warming across agriculture, human health, and human displacement are detailed in section 5.3?",
+    "expected_answer": "In agriculture, although growing seasons may extend in some regions, drought, severe weather, reduced snowmelt, increased pests, lower groundwater tables, and loss of arable land could lead to severe crop failures, food shortages, disrupted international food markets, famines, food riots, political instability, and civil unrest. For human health, global warming creates critical health risks that disproportionately affect poor and low-income communities who have fewer resources to cope. For displacement, more frequent and intense weather disasters destroy homes and environments, while desertification and rising sea levels erode livelihoods and push people to leave their traditional homelands.",
+    "source": "global_warming.pdf",
+    "page": 9
+  },
+  {
+    "question": "What challenges face renewable and nuclear energy, how does energy efficiency differ from energy conservation, and how are negative emissions and carbon sinks defined?",
+    "expected_answer": "Renewable energy technologies (including solar, wind, marine, hydropower, biomass, geothermal, biofuels, and hydrogen) face challenges from capital costs, financing, public perception, and reliance on fossil fuels, while nuclear energy faces concerns about its future following the Fukushima nuclear disaster in Japan and subsequent facility shutdowns. Energy efficiency reduces the energy required to produce products and services (such as home insulation, fluorescent lights, and skylights), whereas energy conservation involves using less energy overall through behavior and efficiency (such as heating less in winter or driving less). Negative emissions refer to permanently removing CO2 from the atmosphere (such as direct air capture and underground geological storage), and a carbon sink is a natural or artificial reservoir (such as a growing forest) that accumulates and stores carbon compounds.",
+    "source": "global_warming.pdf",
+    "page": 10
+  },
+  {
+    "question": "Compare the mitigation methods on page 11: what are the carbon-reduction capabilities and energy trade-off of CCS, what other negative-emission methods are listed, and how does solar radiation management work?",
+    "expected_answer": "Carbon capture and storage (CCS) captures CO2 from large point sources like power plants and stores it safely; it can theoretically capture about 90% of a plant's emitted carbon and could contribute 10% to 55% of global carbon reduction efforts over the next 90 years (IPCC), though a CCS-equipped coal-fired power plant requires up to 40% more energy than a conventional plant. Alongside reforestation (where forests absorb ~3 billion tons of carbon annually, or ~30% of fossil fuel CO2 emissions), the text lists direct air capture, biochar, bioenergy, and enhanced weathering technologies as negative-emission/sink approaches. Solar radiation management is a geoengineering approach that reflects more sunlight back into space, for example by injecting sulfur aerosols into the upper atmosphere to mimic volcanic ash.",
+    "source": "global_warming.pdf",
+    "page": 11
+  },
+  {
+    "question": "What annual methane reduction pledge did countries sign at COP26 in Glasgow?",
+    "expected_answer": "Not covered in the documents",
+    "source": null,
+    "page": null
+  },
+  {
+    "question": "What specific monetary cost per metric ton of CO2 does the review estimate for direct air capture systems?",
+    "expected_answer": "Not covered in the documents",
+    "source": null,
+    "page": null
+  },
+  {
+    "question": "How many gigawatts of solar photovoltaic capacity were installed globally in 2023?",
+    "expected_answer": "Not covered in the documents",
+    "source": null,
+    "page": null
+  },
+  {
+    "question": "What carbon tax rate per ton of emissions does Sweden currently charge?",
+    "expected_answer": "Not covered in the documents",
+    "source": null,
+    "page": null
+  },
+  {
+    "question": "What total funding amount did the Green Climate Fund distribute to developing nations?",
+    "expected_answer": "Not covered in the documents",
+    "source": null,
+    "page": null
+  }
+]

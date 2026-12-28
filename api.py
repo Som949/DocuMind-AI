@@ -157,7 +157,11 @@ def chat(request: ChatRequest):
         if not previous:
             item["title"] = conversation_title(question)
     new_messages = result.get("messages", [])[len(previous):]
+    references = set(references_from_messages(new_messages))
+    for message in new_messages:  # the fast pipeline attaches sources to its answer
+        if isinstance(message, AIMessage):
+            references.update(tuple(ref) for ref in message.additional_kwargs.get("sources", []))
     sources = [{"source": source, "page": page} for source, page in sorted(
-        references_from_messages(new_messages), key=lambda ref: (ref[0], ref[1] or 0)
+        references, key=lambda ref: (ref[0], ref[1] or 0)
     )]
     return {"thread_id": request.thread_id, "answer": answer, "sources": sources}

@@ -1,0 +1,267 @@
+[
+  {
+    "category": "cross_doc",
+    "question": "How much warming over the past 100 years does the review article's abstract report, and how much warmer does the IPCC report say 2011-2020 was than 1850-1900?",
+    "expected_answer": "Review: just below 1°C (1.3°F) over the past 100 years. IPCC: 1.09°C (about 1.1°C) warmer in 2011-2020 than 1850-1900.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 1,
+        "quote": "risen by just below 1 degree Celsius"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 10,
+        "quote": "1.09 [0.95 to 1.20]"
+      }
+    ]
+  },
+  {
+    "category": "cross_doc",
+    "question": "Compare the historical global sea level rise given by the review article and by the IPCC report, including the time periods.",
+    "expected_answer": "Review (citing EPA): about 8 inches since 1870. IPCC: 0.20 m between 1901 and 2018.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 8,
+        "quote": "risen by about 8 inches since 1870"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 11,
+        "quote": "0.20 [0.15 to 0.25] m between 1901 and 2018"
+      }
+    ]
+  },
+  {
+    "category": "cross_doc",
+    "question": "What share of a power plant's CO2 do the two documents say carbon capture can capture?",
+    "expected_answer": "Review: CCS can theoretically capture about 90% of a plant's carbon. IPCC: capturing 90% or more of CO2 from power plants is its example of abatement.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 11,
+        "quote": "capture about 90% of the carbon emitted"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 34,
+        "quote": "capturing 90% or more CO2 from power plants"
+      }
+    ]
+  },
+  {
+    "category": "cross_doc",
+    "question": "What does the review say tropical deforestation contributes to emissions, and what does the IPCC report say about the mitigation potential of reducing it?",
+    "expected_answer": "Review: about 20% of global greenhouse gas emissions. IPCC: reduced deforestation in tropical regions has the highest total mitigation potential among forest and ecosystem options.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 5,
+        "quote": "accounts for about 20% of global greenhouse gas emissions"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 35,
+        "quote": "reduced deforestation in tropical regions having the highest total mitigation potential"
+      }
+    ]
+  },
+  {
+    "category": "cross_doc",
+    "question": "How does ocean acidification show up in both documents: how much has acidity risen and what has it already harmed?",
+    "expected_answer": "Review: ocean acidity rose about 25% since the early 1700s, with coral reefs at risk of becoming rare. IPCC: ocean warming and acidification have harmed food production from fisheries and shellfish aquaculture in some regions.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 8,
+        "quote": "ocean acidity has increased by about 25 percent"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 12,
+        "quote": "adversely affected food production from fisheries"
+      }
+    ]
+  },
+  {
+    "category": "cross_page",
+    "question": "How much warmer was 2011-2020 than 1850-1900, and how fast did sea level rise between 2006 and 2018?",
+    "expected_answer": "1.09°C (about 1.1°C) warmer; sea level rose 3.7 mm per year in 2006-2018.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 10,
+        "quote": "1.09 [0.95 to 1.20]"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 11,
+        "quote": "3.7 [3.2 to 4.2] mm"
+      }
+    ]
+  },
+  {
+    "category": "cross_page",
+    "question": "For pathways limiting warming to 1.5°C with no or limited overshoot, what GHG reduction is needed by 2030 and when is net zero CO2 reached?",
+    "expected_answer": "43% GHG reduction by 2030 from 2019 levels; net zero CO2 in the early 2050s.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 27,
+        "quote": "GHG 43 [34-60]"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 26,
+        "quote": "in the early 2050s"
+      }
+    ]
+  },
+  {
+    "category": "cross_page",
+    "question": "How many people live in highly vulnerable contexts, and what share of the world's population faces severe water scarcity for part of the year?",
+    "expected_answer": "About 3.3 to 3.6 billion people; roughly half of the world's population faces severe water scarcity for at least part of the year.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 11,
+        "quote": "3.3 to 3.6 billion"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 12,
+        "quote": "Roughly half of the world"
+      }
+    ]
+  },
+  {
+    "category": "cross_page",
+    "question": "How long do phytoplankton live before sinking carbon in iron seeding, and how much more carbon does the ocean hold than the atmosphere?",
+    "expected_answer": "Phytoplankton die after about 60 days; the ocean holds about 50 times more carbon than the atmosphere.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 12,
+        "quote": "after about 60 days"
+      },
+      {
+        "source": "global_warming.pdf",
+        "page": 1,
+        "quote": "about 50 times more carbon"
+      }
+    ]
+  },
+  {
+    "category": "cross_page",
+    "question": "In what year was Arctic ice at its smallest, and what share of the Northern Hemisphere's exposed land does permafrost cover?",
+    "expected_answer": "2012; permafrost covers 24% of the Northern Hemisphere's exposed land.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 8,
+        "quote": "ever in 2012"
+      },
+      {
+        "source": "global_warming.pdf",
+        "page": 4,
+        "quote": "24% of the Northern Hemisphere"
+      }
+    ]
+  },
+  {
+    "category": "cross_doc",
+    "question": "What atmospheric CO2 concentration does the IPCC report for 2019, and by how much does the review say human activity has raised CO2 since the Industrial Revolution?",
+    "expected_answer": "410 parts per million in 2019; about 25% increase since the Industrial Revolution.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 10,
+        "quote": "410 parts per million"
+      },
+      {
+        "source": "global_warming.pdf",
+        "page": 6,
+        "quote": "by about 25%"
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "question": "How much extra energy does it need in a coal plant?",
+    "expected_answer": "A CCS-equipped coal-fired power plant needs up to 40% more energy than a conventional plant.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 11,
+        "quote": "up to 40% more energy"
+      }
+    ],
+    "history": [
+      "What is carbon capture and storage?"
+    ]
+  },
+  {
+    "category": "follow_up",
+    "question": "And how fast was it rising in the most recent period?",
+    "expected_answer": "3.7 mm per year between 2006 and 2018.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 11,
+        "quote": "3.7 [3.2 to 4.2] mm"
+      }
+    ],
+    "history": [
+      "How much did global mean sea level rise between 1901 and 2018?"
+    ]
+  },
+  {
+    "category": "follow_up",
+    "question": "How much of the Northern Hemisphere does it cover?",
+    "expected_answer": "Permafrost covers 24% of the Northern Hemisphere's exposed land.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 4,
+        "quote": "24% of the Northern Hemisphere"
+      }
+    ],
+    "history": [
+      "What is permafrost?"
+    ]
+  },
+  {
+    "category": "follow_up",
+    "question": "Which regions are seeing it driven by weather extremes?",
+    "expected_answer": "Africa, Asia, North America, and Central and South America, with small island states in the Caribbean and South Pacific disproportionately affected.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 12,
+        "quote": "increasingly driving displacement"
+      }
+    ],
+    "history": [
+      "Does the IPCC report mention human displacement?"
+    ]
+  },
+  {
+    "category": "unanswerable",
+    "question": "What carbon tax rate per ton of emissions does Sweden currently charge?",
+    "expected_answer": "Not covered in the documents",
+    "evidence": []
+  },
+  {
+    "category": "unanswerable",
+    "question": "How many electric vehicles were sold worldwide in 2022?",
+    "expected_answer": "Not covered in the documents",
+    "evidence": []
+  },
+  {
+    "category": "unanswerable",
+    "question": "What annual methane reduction pledge did countries sign at COP26 in Glasgow?",
+    "expected_answer": "Not covered in the documents",
+    "evidence": []
+  }
+]

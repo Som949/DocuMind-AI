@@ -744,6 +744,12 @@ def build_agent(
         embedding_cache=embedding_cache,
     )
 
+    # "fast" (default) is the low-cost pipeline; "deep" keeps the multi-agent one.
+    if os.environ.get("DOCUMIND_PIPELINE", "fast").casefold() != "deep":
+        from fast_rag import create_fast_graph, describe_documents
+        model = init_chat_model(model="google_genai:gemini-3.5-flash-lite")
+        return create_fast_graph(vector_store, model, describe_documents(documents), chunks), len(chunks)
+
     backend = StateBackend()
 
     @tool(parse_docstring=True)

@@ -86,7 +86,7 @@ def test_bad_citation_is_regenerated_then_fails_closed():
 def test_keyword_search_adds_a_chunk_that_vector_search_missed():
     model = Model(Plan(searches=[Search(query="warming degrees")]), "1.1 degrees [b.pdf, p. 5].")
     graph = create_fast_graph(Store(), model, NAMES, DOCS)  # Store only ever returns a.pdf
-    graph.invoke({"messages": [HumanMessage(content="q", id="1")]},
+    graph.invoke({"messages": [HumanMessage(content="Compare warming with another result", id="1")]},
                  config={"configurable": {"thread_id": "t"}})
     assert "Warming was" in model.prompts[0]
     assert KeywordIndex(DOCS).search("warming", 5, source="a.pdf") == []

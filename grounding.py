@@ -68,7 +68,7 @@ def citation_issues(
 ) -> list[str]:
     """Check cited filenames and optional PDF pages against retrieved evidence."""
     citation_pattern = re.compile(
-        r"\[([^\[\]\n]+?\.(?:pdf|txt|md))(?:,\s*p\.\s*(\d+))?\]",
+        r"\[([^\[\],\n]+?\.(?:pdf|txt|md))(?:,\s*p\.\s*(\d+(?:\s*,\s*\d+)*))?\]",
         re.IGNORECASE,
     )
     citations = citation_pattern.findall(answer)
@@ -81,13 +81,14 @@ def citation_issues(
     }
     for source, page_text in citations:
         source = _normalize_source(source)
-        page = int(page_text) if page_text else None
-        if (source, page) not in normalized_references:
-            if page is None and source in sources_with_pages:
-                issues.append(f"Citation for {source} omits an available page number.")
-            else:
-                page_label = f", p. {page}" if page is not None else ""
-                issues.append(f"Citation [{source}{page_label}] was not retrieved.")
+        pages = [int(value.strip()) for value in page_text.split(",")] if page_text else [None]
+        for page in pages:
+            if (source, page) not in normalized_references:
+                if page is None and source in sources_with_pages:
+                    issues.append(f"Citation for {source} omits an available page number.")
+                else:
+                    page_label = f", p. {page}" if page is not None else ""
+                    issues.append(f"Citation [{source}{page_label}] was not retrieved.")
     if references and not citations:
         issues.append("The answer has no source citation despite retrieved document evidence.")
     return issues

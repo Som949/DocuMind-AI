@@ -146,6 +146,15 @@ def test_page_must_match_retrieved_pdf_page_exactly():
     assert citation_issues("Claim [climate.pdf, p. 4]", {("climate.pdf", None)})
 
 
+def test_grouped_page_citation_is_checked_page_by_page():
+    assert citation_issues(
+        "Claim [climate.pdf, p. 4, 6]", {("climate.pdf", 4), ("climate.pdf", 6)}
+    ) == []
+    assert citation_issues(
+        "Claim [climate.pdf, p. 4, 6]", {("climate.pdf", 4)}
+    )
+
+
 def test_text_sources_allow_filename_citation_without_fabricated_page():
     assert citation_issues("Claim [notes.txt]", {("notes.txt", None)}) == []
     assert citation_issues("Claim [notes.txt, p. 2]", {("notes.txt", None)})

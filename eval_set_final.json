@@ -1,0 +1,425 @@
+[
+  {
+    "category": "simple",
+    "question": "What atmospheric methane concentration did the IPCC report for 2019?",
+    "expected_answer": "1,866 parts per billion.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 10,
+        "quote": "concentrations of methane (1866 parts per billion)"
+      }
+    ]
+  },
+  {
+    "category": "simple",
+    "question": "What share of global greenhouse gas emissions came from agriculture, forestry and other land use in 2019?",
+    "expected_answer": "About 22%.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 11,
+        "quote": "22%10 from agriculture, forestry and other land use (AFOLU)"
+      }
+    ]
+  },
+  {
+    "category": "simple",
+    "question": "How many countries had included adaptation in climate policy or planning by the time of the IPCC assessment?",
+    "expected_answer": "At least 170 countries.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 14,
+        "quote": "at least 170 countries and many cities including adaptation in their climate policies and planning processes"
+      }
+    ]
+  },
+  {
+    "category": "simple",
+    "question": "How much did solar energy's unit cost fall between 2010 and 2019?",
+    "expected_answer": "It decreased by 85%.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 17,
+        "quote": "From 2010 to 2019 there have been sustained decreases in the unit costs of solar energy (85%)"
+      }
+    ]
+  },
+  {
+    "category": "simple",
+    "question": "For how long could a large explosive volcanic eruption temporarily mask human-caused climate change?",
+    "expected_answer": "For one to three years.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 19,
+        "quote": "it would temporarily and partially mask human-caused climate change by reducing global surface temperature and precipitation for one to three years"
+      }
+    ]
+  },
+  {
+    "category": "simple",
+    "question": "In 2019, what share of the global population lived in countries emitting more than 9 tCO2-eq per person?",
+    "expected_answer": "Around 35%.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 11,
+        "quote": "around 35% of the global population live in countries emitting more than 9 tCO2-eq per capita"
+      }
+    ]
+  },
+  {
+    "category": "simple",
+    "question": "What does the review encourage people to do to promote environmental responsibility?",
+    "expected_answer": "Encourage family, friends and colleagues to recycle and conserve energy, and advocate for environmentally friendly programs and policies by engaging with public officials and supporting sustainable practices.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 13,
+        "quote": "Advocate for environmentally friendly programs and policies by engaging with public officials and supporting sustainable practices"
+      }
+    ]
+  },
+  {
+    "category": "simple",
+    "question": "What does rebuilding depleted fisheries do for climate-related impacts on fisheries?",
+    "expected_answer": "It reduces the negative impacts of climate change on fisheries.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 36,
+        "quote": "Rebuilding overexploited or depleted fisheries reduces negative climate change impacts on fisheries"
+      }
+    ]
+  },
+  {
+    "category": "cross_doc",
+    "question": "Which renewable source does the review say comes from heat deep within Earth, and what examples does the IPCC give for diversifying energy generation?",
+    "expected_answer": "The review lists geothermal energy, derived from heat generated deep within Earth. The IPCC gives wind, solar and small-scale hydropower as examples of energy-generation diversification.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 10,
+        "quote": "heat generated deep within the Earth"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 34,
+        "quote": "Energy generation diversification (e.g., via wind, solar, small scale hydropower)"
+      }
+    ]
+  },
+  {
+    "category": "cross_doc",
+    "question": "What does the review say about how quickly renewable energy has spread, and what solar and wind cost reductions did the IPCC observe from 2010 to 2019?",
+    "expected_answer": "The review says renewable energy adoption expanded much faster than anticipated. The IPCC reports unit-cost decreases of 85% for solar energy and 55% for wind energy.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 10,
+        "quote": "the adoption of renewable energy has expanded much faster than anticipated"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 17,
+        "quote": "unit costs of solar energy (85%), wind energy (55%)"
+      }
+    ]
+  },
+  {
+    "category": "cross_doc",
+    "question": "What transport shift does the review say can lower pollution, and what condition does the IPCC attach to electric vehicles' large emissions-reduction potential?",
+    "expected_answer": "The review says shifting from air and truck transport to electric rail can significantly lower pollution. The IPCC says electric vehicles have large potential to reduce land-transport emissions when powered by low-GHG electricity.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 12,
+        "quote": "Shifting from air and truck transport to electric rail can significantly lower pollution levels"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 35,
+        "quote": "Electric vehicles powered by low-GHG emissions electricity have large potential to reduce land-based transport GHG emissions"
+      }
+    ]
+  },
+  {
+    "category": "cross_doc",
+    "question": "How does the review recommend people support environmental responsibility, and which governance features does the IPCC identify as enabling effective climate action?",
+    "expected_answer": "The review recommends engaging public officials and supporting sustainable practices. The IPCC identifies clear goals, coordination across policy areas and inclusive governance processes as features that facilitate effective climate action.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 13,
+        "quote": "Advocate for environmentally friendly programs and policies by engaging with public officials and supporting sustainable practices"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 38,
+        "quote": "Clear goals, coordination across multiple policy domains, and inclusive governance processes facilitate effective climate action"
+      }
+    ]
+  },
+  {
+    "category": "cross_doc",
+    "question": "What does the review advise people to consider when buying products, and how much could demand-side measures reduce emissions in key end-use sectors by 2050 according to the IPCC?",
+    "expected_answer": "The review recommends choosing energy-efficient products, such as cars with high gas mileage, and avoiding excessive or non-recyclable packaging. The IPCC estimates demand-side measures could reduce emissions in buildings, land transport and food by 40–70% by 2050.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 13,
+        "quote": "select products that offer good energy efficiency, such as cars with high gas mileage"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 34,
+        "quote": "reduce global GHG emissions in end-use sectors (buildings, land transport, food) by 40–70% by 2050"
+      }
+    ]
+  },
+  {
+    "category": "cross_doc",
+    "question": "How can buildings reduce cooling demand according to the review, and what does the IPCC say green or blue infrastructure can do in cities?",
+    "expected_answer": "The review says painting buildings light colors and planting trees can reduce the need for air conditioning. The IPCC says green or blue infrastructure can reduce energy use and risks from extreme events while supporting carbon uptake and storage.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 12,
+        "quote": "painting buildings with light colors, planting trees, and using other methods to cool buildings can reduce the need for air conditioning, saving energy"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 35,
+        "quote": "Green/ natural and blue infrastructure supports carbon uptake and storage and either singly or when combined with grey infrastructure can reduce energy use and risk from extreme events"
+      }
+    ]
+  },
+  {
+    "category": "cross_doc",
+    "question": "What does the review say is happening to the ranges of many plant species, and what does the IPCC say is needed to maintain biodiversity and ecosystem services globally?",
+    "expected_answer": "The review says many plant species are shifting their ranges northward or to higher altitudes. The IPCC says maintaining global biodiversity and ecosystem-service resilience depends on effective and equitable conservation of approximately 30% to 50% of Earth's land, freshwater and ocean areas.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 8,
+        "quote": "many plant species are already shifting their ranges northward or to higher altitudes"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 35,
+        "quote": "depends on effective and equitable conservation of approximately 30% to 50% of Earth’s land, freshwater and ocean areas"
+      }
+    ]
+  },
+  {
+    "category": "cross_doc",
+    "question": "What vehicle choice does the review recommend for fuel efficiency, and what battery-supply concern and response does the IPCC identify?",
+    "expected_answer": "The review recommends cars with high gas mileage. The IPCC notes concerns about critical minerals in battery production and says material and supply diversification can address them.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 13,
+        "quote": "cars with high gas mileage"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 35,
+        "quote": "growing concerns about critical minerals can be addressed by material and supply diversification strategies"
+      }
+    ]
+  },
+  {
+    "category": "cross_page",
+    "question": "How were historical net CO2 emissions divided between 1850–1989 and 1990–2019, and how concentrated were household emissions among the highest-emitting 10%?",
+    "expected_answer": "About 58% of cumulative net CO2 emissions from 1850 to 2019 occurred in 1850–1989 and about 42% in 1990–2019. The highest-emitting 10% of households contributed 34–45% of global consumption-based household GHG emissions.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 10,
+        "quote": "more than half (58%) occurred between 1850 and 1989, and about 42% occurred between 1990 and 2019"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 11,
+        "quote": "The 10% of households with the highest per capita emissions contribute 34–45% of global consumption-based household GHG emissions"
+      }
+    ]
+  },
+  {
+    "category": "cross_page",
+    "question": "How widespread was national adaptation planning, and what does the IPCC say is constraining adaptation implementation in developing countries?",
+    "expected_answer": "At least 170 countries had included adaptation in climate policies and planning. Current global adaptation finance flows are insufficient and constrain implementation, especially in developing countries.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 14,
+        "quote": "at least 170 countries and many cities including adaptation in their climate policies and planning processes"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 15,
+        "quote": "current global financial flows for adaptation, including from public and private finance sources, are insufficient and constrain implementation of adaptation options, especially in developing countries"
+      }
+    ]
+  },
+  {
+    "category": "cross_page",
+    "question": "What late-century warming estimates does the IPCC give for the very-low and very-high emissions scenarios, and how long could a major volcanic eruption temporarily cool the climate?",
+    "expected_answer": "For 2081–2100, the best estimates are 1.4°C under SSP1-1.9 and 4.4°C under SSP5-8.5. A large explosive volcanic eruption could temporarily reduce global surface temperature and precipitation for one to three years.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 18,
+        "quote": "1.4 [1.0 to 1.8 ]°C (SSP1-1.9)"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 18,
+        "quote": "4.4 [3.3 to 5.7 ]°C (SSP5-8.5)"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 19,
+        "quote": "reducing global surface temperature and precipitation for one to three years"
+      }
+    ]
+  },
+  {
+    "category": "cross_page",
+    "question": "What remaining carbon budget does the IPCC estimate for a 50% chance of limiting warming to 1.5°C, and how do projected emissions from existing fossil-fuel infrastructure compare with it?",
+    "expected_answer": "The remaining budget from the beginning of 2020 is 500 GtCO2. Estimated future emissions from existing fossil-fuel infrastructure without additional abatement already exceed that budget.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 25,
+        "quote": "500 GtCO2 for a 50% likelihood of limiting global warming to 1.5°C"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 26,
+        "quote": "already exceed the remaining carbon budget for limiting warming to 1.5°C (50%)"
+      }
+    ]
+  },
+  {
+    "category": "cross_page",
+    "question": "How much could demand-side measures reduce emissions in key end-use sectors by 2050, and what transport technologies does the IPCC identify as supporting mitigation?",
+    "expected_answer": "Demand-side measures could reduce global GHG emissions in buildings, land transport and food by 40–70% by 2050. Sustainable biofuels, low-emissions hydrogen and derivatives can support CO2 mitigation in shipping, aviation and heavy-duty land transport.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 34,
+        "quote": "reduce global GHG emissions in end-use sectors (buildings, land transport, food) by 40–70% by 2050"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 35,
+        "quote": "sustainable biofuels, low-emissions hydrogen, and derivatives (including ammonia and synthetic fuels) can support mitigation of CO2 emissions from shipping, aviation, and heavy-duty land transport"
+      }
+    ]
+  },
+  {
+    "category": "cross_page",
+    "question": "What conservation coverage does the IPCC say is needed for global biodiversity resilience, and what broader benefits can land restoration provide?",
+    "expected_answer": "Effective and equitable conservation of approximately 30% to 50% of Earth's land, freshwater and ocean areas is needed. Land restoration supports mitigation and adaptation, ecosystem services, poverty reduction and improved livelihoods.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 35,
+        "quote": "depends on effective and equitable conservation of approximately 30% to 50% of Earth’s land, freshwater and ocean areas"
+      },
+      {
+        "source": "climate_change.pdf",
+        "page": 36,
+        "quote": "Land restoration contributes to climate change mitigation and adaptation with synergies via enhanced ecosystem services and with economically positive returns and co-benefits for poverty reduction and improved livelihoods"
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "history": [
+      "What time horizons does the IPCC use when describing climate change?"
+    ],
+    "question": "When does it consider the long term to begin?",
+    "expected_answer": "The IPCC defines the long term as the period beyond 2040.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 9,
+        "quote": "The long term is defined as the period beyond 2040"
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "history": [
+      "What adaptation measures does the IPCC say have reduced flood risks?"
+    ],
+    "question": "Which combination has reduced loss of life during inland floods?",
+    "expected_answer": "Combining non-structural measures such as early warning systems with structural measures such as levees has reduced loss of lives in inland floods.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 14,
+        "quote": "Combinations of non-structural measures like early warning systems and structural measures like levees have reduced loss of lives in case of inland flooding"
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "history": [
+      "What does the review recommend for lowering household heating and cooling use?"
+    ],
+    "question": "By how much can the suggested home improvements cut heating costs?",
+    "expected_answer": "By over 25%.",
+    "evidence": [
+      {
+        "source": "global_warming.pdf",
+        "page": 12,
+        "quote": "cut heating costs by over 25%"
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "history": [
+      "What does the IPCC say about climate finance flowing from developed countries to developing countries?"
+    ],
+    "question": "What yearly amount was the collective mobilization goal for 2020?",
+    "expected_answer": "USD 100 billion per year by 2020.",
+    "evidence": [
+      {
+        "source": "climate_change.pdf",
+        "page": 17,
+        "quote": "USD 100 billion per year by 2020"
+      }
+    ]
+  },
+  {
+    "category": "unanswerable",
+    "question": "What percentage of worldwide electricity generation came from offshore wind in 2023?",
+    "expected_answer": "Not covered in the documents.",
+    "evidence": []
+  },
+  {
+    "category": "unanswerable",
+    "question": "What share of global electricity was generated by nuclear power in 2022?",
+    "expected_answer": "Not covered in the documents.",
+    "evidence": []
+  },
+  {
+    "category": "unanswerable",
+    "question": "How many people died from heat-related illness worldwide in 2023?",
+    "expected_answer": "Not covered in the documents.",
+    "evidence": []
+  },
+  {
+    "category": "unanswerable",
+    "question": "What was the global mean atmospheric methane concentration in 2023?",
+    "expected_answer": "Not covered in the documents.",
+    "evidence": []
+  }
+]
